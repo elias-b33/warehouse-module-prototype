@@ -36,6 +36,16 @@ export const SYSTEM_INFO: Record<IntegrationSystemName, SystemInfo> = {
   },
 }
 
+export const ALL_SYSTEMS: IntegrationSystemName[] = [
+  'Fortnox Ekonomi',
+  'KMA-plattform',
+  'Transport-API',
+  'AI-tjänst',
+]
+
+export const canRetry = (log: Pick<IntegrationSyncLogDto, 'status'>) =>
+  log.status === 'Misslyckad' || log.status === 'Köad'
+
 const EVENT_TEXT: Record<string, string> = {
   PicklistDispatched: 'Utleverans bokförd',
   MaterialReturnCredit: 'Retur krediterad',
