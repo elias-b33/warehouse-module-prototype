@@ -239,6 +239,32 @@ public class LogisticsEconomyValidationTests
     }
 
     [Fact]
+    public async Task RetryingFailedProjectSummary_SendsCurrentFigures()
+    {
+        using var factory = new ByggKmaApiFactory();
+        using var client = factory.CreateClient();
+
+        var failResp = await client.PostAsJsonAsync(
+            "/api/integrations/simulate-failure",
+            new SimulateIntegrationFailureRequest(IntegrationSystemName.FortnoxEkonomi, "ProjectEconomySync", "PRJ-2026-103", null),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, failResp.StatusCode);
+        var failed = (await failResp.Content.ReadFromJsonAsync<IntegrationSyncLogDto>(ByggKmaApiFactory.JsonOptions))!;
+        Assert.DoesNotContain("spentSek", failed.PayloadJson);
+
+        var retryResp = await client.PostAsync($"/api/integrations/logs/{failed.Id}/retry", null);
+        Assert.Equal(HttpStatusCode.OK, retryResp.StatusCode);
+        var retried = (await retryResp.Content.ReadFromJsonAsync<IntegrationSyncLogDto>(ByggKmaApiFactory.JsonOptions))!;
+        Assert.Equal(IntegrationSyncStatus.Synkad, retried.Status);
+        Assert.Contains("\"spentSek\"", retried.PayloadJson);
+
+        var summary = (await client.GetFromJsonAsync<EconomySummaryDto>("/api/economy/summary", ByggKmaApiFactory.JsonOptions))!;
+        var tornby = Assert.Single(summary.Projects, p => p.Code == "PRJ-2026-103");
+        Assert.False(tornby.HasUnsyncedChanges);
+        Assert.NotNull(tornby.LastProjectSummarySyncAt);
+    }
+
+    [Fact]
     public async Task EconomySummary_MathIsConsistent_AndFortnoxSyncStateIsTracked()
     {
         using var factory = new ByggKmaApiFactory();

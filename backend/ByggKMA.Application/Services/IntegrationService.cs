@@ -289,6 +289,21 @@ public class IntegrationService : IIntegrationService
         log.Attempts += 1;
         log.LastAttemptAt = DateTime.UtcNow;
 
+        if (log.SystemName == IntegrationSystemName.FortnoxEkonomi && log.EventType == "ProjectEconomySync")
+        {
+            // A project summary is a snapshot: re-sending the stored payload would overwrite
+            // Fortnox with outdated figures, so retries always send the current figures.
+            var project = await _db.Projects
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Code == log.ReferenceId, cancellationToken);
+            if (project is not null)
+            {
+                log.PayloadJson = JsonSerializer.Serialize(
+                    await BuildProjectEconomyPayloadAsync(project, cancellationToken),
+                    PayloadSerializerOptions);
+            }
+        }
+
         if (_adapters.TryGetValue(log.SystemName, out var adapter))
         {
             var result = await adapter.DispatchAsync(
@@ -320,9 +335,23 @@ public class IntegrationService : IIntegrationService
             .FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken)
             ?? throw new NotFoundException($"Projekt med ID {projectId} hittades inte.");
 
-        var economy = await _economyCalculator.ComputeForProjectAsync(projectId, cancellationToken);
+        var payload = await BuildProjectEconomyPayloadAsync(project, cancellationToken);
 
-        var payload = new
+        return await EnqueueAndDispatchAsync(
+            IntegrationSystemName.FortnoxEkonomi,
+            "ProjectEconomySync",
+            project.Code,
+            payload,
+            cancellationToken);
+    }
+
+    private async Task<object> BuildProjectEconomyPayloadAsync(
+        Project project,
+        CancellationToken cancellationToken)
+    {
+        var economy = await _economyCalculator.ComputeForProjectAsync(project.Id, cancellationToken);
+
+        return new
         {
             projectId = project.Id,
             projectCode = project.Code,
@@ -336,13 +365,6 @@ public class IntegrationService : IIntegrationService
             remainingBudgetSek = economy.RemainingBudgetSek,
             syncedAtUtc = DateTime.UtcNow
         };
-
-        return await EnqueueAndDispatchAsync(
-            IntegrationSystemName.FortnoxEkonomi,
-            "ProjectEconomySync",
-            project.Code,
-            payload,
-            cancellationToken);
     }
 
     public AiConfigResponseDto GetAiConfig() => _aiConfigStore.GetPublicConfig();
