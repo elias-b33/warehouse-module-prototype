@@ -684,13 +684,9 @@ export function PicklistsAiView({
   const currentStep = detail ? getCurrentStepIndex(detail.status) : 0
   const busy = statusBusy !== null
 
-  const dispatchCost = detail
-    ? detail.items.reduce(
-        (sum, i) =>
-          sum + (i.pickedQuantity > 0 ? i.pickedQuantity : i.requestedQuantity) * i.unitPriceSnapshotSek,
-        0,
-      )
-    : 0
+  // Once packed, the list's weight and cost already follow what was picked.
+  const shippedRowCount = detail ? detail.items.filter((i) => i.pickedQuantity > 0).length : 0
+  const unpickedRowCount = detail ? detail.items.length - shippedRowCount : 0
   const openTransport = detail?.transports.find((t) => t.status !== 'Levererad')
 
   const renderNextStepActions = () => {
@@ -1462,14 +1458,20 @@ export function PicklistsAiView({
             <p>När listan skickas:</p>
             <ul className="list-disc space-y-1 pl-4">
               <li>
-                dras det plockade materialet ({pluralizeSv(detail.items.length, 'rad', 'rader')},{' '}
+                dras det plockade materialet ({pluralizeSv(shippedRowCount, 'rad', 'rader')},{' '}
                 {formatWeight(detail.totalWeightKg)}) från lagersaldot,
               </li>
               <li>
-                bokförs <strong>{formatSek(dispatchCost)}</strong> som kostnad på{' '}
+                bokförs <strong>{formatSek(detail.totalCostSek)}</strong> som kostnad på{' '}
                 {detail.project.code} och skickas till Fortnox,
               </li>
               <li>får KMA-plattformen information om säkerhetsdatablad och miljöklassning.</li>
+              {unpickedRowCount > 0 && (
+                <li>
+                  släpps bokningen för{' '}
+                  {pluralizeSv(unpickedRowCount, 'rad', 'rader')} som inte plockades.
+                </li>
+              )}
             </ul>
             <p className="font-medium text-ink">
               Steget kan inte ångras. Överblivet material registreras senare som retur.

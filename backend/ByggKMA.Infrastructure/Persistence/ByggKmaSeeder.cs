@@ -16,6 +16,7 @@ public class ByggKmaSeeder
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await _db.Database.EnsureCreatedAsync(cancellationToken);
+        await UpgradeSchemaAsync(cancellationToken);
 
         // Idempotent guard
         if (await _db.Projects.AnyAsync(cancellationToken))
@@ -667,11 +668,11 @@ public class ByggKmaSeeder
             new() { ArticleId = trallImp28.Id, PicklistId = pl4.Id, MovementType = StockMovementType.Retur, QuantityDelta = 4m, ResultingStock = 220m, UnitCostSek = 112m, PerformedBy = "Erik Lindholm", Note = "Retur från Tornby Hallbyggnad: 4 st oanvända obrutna trallängder", CreatedAt = now.AddDays(-1).AddHours(-8) },
 
             // PL-2026-003 Reservations (UnderPlock)
-            new() { ArticleId = gipsStd13.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = -20m, ResultingStock = 260m, UnitCostSek = 119m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
-            new() { ArticleId = reg45x95.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = -30m, ResultingStock = 180m, UnitCostSek = 148m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
-            new() { ArticleId = skrGips32.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = -4m, ResultingStock = 16m, UnitCostSek = 165m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
-            new() { ArticleId = spackGips10.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = -3m, ResultingStock = 36m, UnitCostSek = 275m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
-            new() { ArticleId = fogRemsa75.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = -2m, ResultingStock = 14m, UnitCostSek = 89m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) }
+            new() { ArticleId = gipsStd13.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = 0m, ReservedDelta = 20m, ResultingStock = 260m, UnitCostSek = 119m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
+            new() { ArticleId = reg45x95.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = 0m, ReservedDelta = 30m, ResultingStock = 180m, UnitCostSek = 148m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
+            new() { ArticleId = skrGips32.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = 0m, ReservedDelta = 4m, ResultingStock = 16m, UnitCostSek = 165m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
+            new() { ArticleId = spackGips10.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = 0m, ReservedDelta = 3m, ResultingStock = 36m, UnitCostSek = 275m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) },
+            new() { ArticleId = fogRemsa75.Id, PicklistId = pl3.Id, MovementType = StockMovementType.Reservation, QuantityDelta = 0m, ReservedDelta = 2m, ResultingStock = 14m, UnitCostSek = 89m, PerformedBy = "Anna Bergström", Note = "Reserverad vid godkännande av PL-2026-003", CreatedAt = now.AddDays(-1) }
         };
 
         _db.StockMovements.AddRange(movements);
@@ -771,5 +772,67 @@ public class ByggKmaSeeder
 
         _db.IntegrationSyncLogs.AddRange(syncLogs);
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The database is created with EnsureCreated (no migrations), which never changes an
+    /// existing file. Columns added after a database was created are added here, so an
+    /// existing local byggkma.db keeps working without being deleted.
+    /// </summary>
+    private async Task UpgradeSchemaAsync(CancellationToken cancellationToken)
+    {
+        if (!_db.Database.IsSqlite())
+        {
+            return;
+        }
+
+        var connection = _db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        var stockMovementColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "PRAGMA table_info('StockMovements');";
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                stockMovementColumns.Add(reader.GetString(1));
+            }
+        }
+
+        if (stockMovementColumns.Count > 0 && !stockMovementColumns.Contains("ReservedDelta"))
+        {
+            // Before ReservedDelta existed, a reservation was stored as a negative QuantityDelta
+            // although no stock left the shelf. Move that amount to ReservedDelta, and record the
+            // matching release on the dispatch (Uttag) rows of the same list and article.
+            await _db.Database.ExecuteSqlRawAsync(
+                """
+                ALTER TABLE "StockMovements" ADD COLUMN "ReservedDelta" TEXT NOT NULL DEFAULT '0.0';
+
+                UPDATE "StockMovements"
+                SET "ReservedDelta" = CAST(-CAST("QuantityDelta" AS REAL) AS TEXT),
+                    "QuantityDelta" = '0.0'
+                WHERE "MovementType" = 'Reservation';
+
+                UPDATE "StockMovements"
+                SET "ReservedDelta" = (
+                    SELECT CAST(-SUM(CAST(r."ReservedDelta" AS REAL)) AS TEXT)
+                    FROM "StockMovements" AS r
+                    WHERE r."MovementType" = 'Reservation'
+                      AND r."PicklistId" = "StockMovements"."PicklistId"
+                      AND r."ArticleId" = "StockMovements"."ArticleId")
+                WHERE "MovementType" = 'Uttag'
+                  AND "PicklistId" IS NOT NULL
+                  AND EXISTS (
+                    SELECT 1 FROM "StockMovements" AS r
+                    WHERE r."MovementType" = 'Reservation'
+                      AND r."PicklistId" = "StockMovements"."PicklistId"
+                      AND r."ArticleId" = "StockMovements"."ArticleId");
+                """,
+                cancellationToken);
+        }
     }
 }

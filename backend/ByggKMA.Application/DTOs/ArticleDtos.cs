@@ -81,6 +81,7 @@ public record StockMovementDto(
     string? PicklistNumber,
     StockMovementType MovementType,
     decimal QuantityDelta,
+    decimal ReservedDelta,
     decimal ResultingStock,
     decimal UnitCostSek,
     string PerformedBy,

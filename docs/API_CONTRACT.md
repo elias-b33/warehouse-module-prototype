@@ -2,7 +2,7 @@
 
 > **Base URL (Backend):** `http://localhost:5055`  
 > **Frontend Dev Proxy:** `http://localhost:5173/api/*` → `http://localhost:5055/api/*`  
-> **Serialization:** `application/json; charset=utf-8`, `camelCase` property names, **string enums** (exakta värden nedan), ISO-8601 UTC-datum (`2026-04-15T08:30:00Z`).  
+> **Serialization:** `application/json; charset=utf-8`, `camelCase` property names, **string enums** (exakta värden nedan), ISO-8601 UTC-datum (`2026-04-15T08:30:00Z`). Alla tider skickas med `Z`; inskickade tider utan tidszon tolkas som UTC. Gränssnittet visar alla tider i svensk tid (`Europe/Stockholm`), oavsett webbläsarens tidszon.  
 > **Error Format:** RFC 7807 `application/problem+json` (`title`, `status`, `detail`, optional `errors`).
 
 Detta kontrakt är **1:1 synkroniserat** med:
@@ -322,6 +322,7 @@ Skapar en ny KMA-kontrollpunkt **eller** uppdaterar/växlar status på en befint
     "picklistNumber": null,
     "movementType": "Inleverans",
     "quantityDelta": 50,
+    "reservedDelta": 0,
     "resultingStock": 290,
     "unitCostSek": 118.0,
     "performedBy": "Marcus Ek",
@@ -330,6 +331,15 @@ Skapar en ny KMA-kontrollpunkt **eller** uppdaterar/växlar status på en befint
   }
 }
 ```
+
+`quantityDelta` är ändringen av det fysiska saldot och `reservedDelta` ändringen av reserverat antal:
+
+| Typ | `quantityDelta` | `reservedDelta` |
+| --- | --- | --- |
+| `Reservation` vid godkännande | `0` | `+requestedQuantity` |
+| `Reservation` vid utleverans av en rad där inget plockades | `0` | `-requestedQuantity` |
+| `Uttag` | `-pickedQuantity` | `-requestedQuantity` (hela reservationen släpps) |
+| `Inleverans`, `Retur`, `Justering` | ändringen | `0` |
 
 ### `GET /api/articles/movements`
 - **Query Params (valfria):** `articleId?: number`, `picklistId?: number`, `movementType?: StockMovementType`, `take?: number` (default `50`)
@@ -590,8 +600,9 @@ Hanterar statusövergångar med lager- och integrationssidoveffekter.
 - **Beteende per målstaus:**
   - `Godkänd`: Blockeras med `400 Bad Request` om öppna `Kritisk`-fynd finns (såvida inte `overrideOpenCriticalFindings: true` anges med motivering i `note`). Reserverar saldo (`Reservation` i `StockMovement`).
   - `UnderPlock`: Startar lagerplock.
-  - `Packad`: Markerar plockat och packat (sätter `pickedQuantity = requestedQuantity` på rader där `pickedQuantity == 0`).
-  - `Skickad`: Kräver status `Packad`. Drar uttaget saldo (`Uttag` i `StockMovement`), frisläpper reservation och skapar Outbox-jobb för `Fortnox Ekonomi` (`PicklistDispatched`) samt `KMA-plattform` (`MaterialDeliveredKma`).
+  - `Packad`: Från `Godkänd` (plockläget användes inte) packas allt som beställt: `pickedQuantity = requestedQuantity` på alla rader. Från `UnderPlock` behålls de registrerade plockade antalen; en rad med `pickedQuantity == 0` är inte plockad och skickas inte. Är ingenting plockat svarar API:t `400`.
+  - `Skickad`: Kräver status `Packad`. Drar det plockade antalet från saldot (`Uttag` i `StockMovement`), släpper hela reservationen för varje rad (rader där inget plockades får en `Reservation` med negativt `reservedDelta`) och skapar Outbox-jobb för `Fortnox Ekonomi` (`PicklistDispatched`, belopp = plockat antal × à-pris) samt `KMA-plattform` (`MaterialDeliveredKma`, bara för skickade rader).
+  - Från `Packad` och framåt räknas `totalWeightKg`, `totalCostSek`, `lineWeightKg` och `lineCostSek` på plockat antal; dessförinnan på beställt antal.
   - `Levererad`: Kräver status `Skickad`. Markerar plocklistan levererad.
   - Samma målstatus som nuvarande status är en no-op (t.ex. dubbelklick på Godkänn reserverar inte två gånger).
 - **Granskning & radändringar:** `POST /ai-review` kräver status `Utkast`/`AiGranskad` och minst en rad. Om rader läggs till, tas bort eller får ändrat antal efter en granskning sätts `status = Utkast` och `aiReviewStatus = EjGranskad` (granskningen är inaktuell) tills granskningen körs igen. 1-klicksåtgärder från granskningen påverkar inte detta.

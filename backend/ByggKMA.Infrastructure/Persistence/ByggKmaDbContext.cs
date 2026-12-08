@@ -178,6 +178,7 @@ public class ByggKmaDbContext : DbContext, IByggKmaDbContext
             entity.HasKey(m => m.Id);
             entity.Property(m => m.MovementType).HasConversion<string>().HasMaxLength(30);
             entity.Property(m => m.QuantityDelta).HasPrecision(18, 2);
+            entity.Property(m => m.ReservedDelta).HasPrecision(18, 2);
             entity.Property(m => m.ResultingStock).HasPrecision(18, 2);
             entity.Property(m => m.UnitCostSek).HasPrecision(18, 2);
             entity.Property(m => m.PerformedBy).HasMaxLength(150).IsRequired();

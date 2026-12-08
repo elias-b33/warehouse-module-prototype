@@ -350,7 +350,10 @@ export interface StockMovementDto {
   picklistId: number | null
   picklistNumber: string | null
   movementType: StockMovementType
+  /** Change in physical stock. 0 for reservations. */
   quantityDelta: number
+  /** Change in reserved quantity: + when a list is approved, − when it is released at dispatch. */
+  reservedDelta: number
   resultingStock: number
   unitCostSek: number
   performedBy: string

@@ -132,7 +132,7 @@ public class PicklistLifecycleIntegrationTests
         var picking = await pickResp.Content.ReadFromJsonAsync<PicklistDetailDto>(ByggKmaApiFactory.JsonOptions);
         Assert.Equal(PicklistStatus.UnderPlock, picking!.Status);
 
-        // 7. Packad -> fills remaining unpicked quantities
+        // 7. Packad -> keeps the recorded quantities: only PEM was picked, the other rows stay at 0
         var packResp = await client.PostAsJsonAsync(
             $"/api/picklists/{pl1.Id}/status",
             new UpdatePicklistStatusRequest(PicklistStatus.Packad, "Marcus Ek", "Packad på 2 EU-pallar"),
@@ -140,7 +140,8 @@ public class PicklistLifecycleIntegrationTests
         Assert.Equal(HttpStatusCode.OK, packResp.StatusCode);
         var packed = await packResp.Content.ReadFromJsonAsync<PicklistDetailDto>(ByggKmaApiFactory.JsonOptions);
         Assert.Equal(PicklistStatus.Packad, packed!.Status);
-        Assert.All(packed.Items, i => Assert.Equal(i.RequestedQuantity, i.PickedQuantity));
+        Assert.Equal(3m, Assert.Single(packed.Items, i => i.ArticleSku == "PEM-SLANG-32").PickedQuantity);
+        Assert.All(packed.Items.Where(i => i.ArticleSku != "PEM-SLANG-32"), i => Assert.Equal(0m, i.PickedQuantity));
 
         // 8. Skickad -> deducts StockQuantity, releases reservation, writes Uttag & queues Fortnox + KMA sync
         var dispatchResp = await client.PostAsJsonAsync(

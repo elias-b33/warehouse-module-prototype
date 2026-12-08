@@ -44,10 +44,18 @@ const oneDecimalFormatter = new Intl.NumberFormat('sv-SE', {
   maximumFractionDigits: 1,
 })
 
+/**
+ * All dates and times are shown in Swedish time, whatever time zone the browser is in:
+ * the work happens on Swedish sites, and a delivery date stored as 06:00 UTC must not
+ * turn into the previous day on a laptop set to another zone.
+ */
+export const APP_TIME_ZONE = 'Europe/Stockholm'
+
 const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
+  timeZone: APP_TIME_ZONE,
 })
 
 const shortDateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
@@ -55,6 +63,7 @@ const shortDateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: APP_TIME_ZONE,
 })
 
 const dateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
@@ -63,7 +72,32 @@ const dateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: APP_TIME_ZONE,
 })
+
+export const timeFormatter = new Intl.DateTimeFormat('sv-SE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: APP_TIME_ZONE,
+})
+
+/** "YYYY-MM-DD" in Swedish time (sv-SE formats numeric dates as ISO). */
+const isoDayFormatter = new Intl.DateTimeFormat('sv-SE', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: APP_TIME_ZONE,
+})
+
+/**
+ * Parses a timestamp from the API. The API sends UTC with a trailing "Z"; a timestamp
+ * without any offset is also read as UTC (browsers would otherwise treat it as local time).
+ */
+export function parseApiDate(iso: string): Date {
+  const hasTime = /T\d{2}:\d{2}/.test(iso)
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso)
+  return new Date(hasTime && !hasOffset ? `${iso}Z` : iso)
+}
 
 export function formatSek(amount: number): string {
   const rounded = Math.round(amount)
@@ -102,31 +136,34 @@ export function formatPercent(value: number): string {
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const date = new Date(iso)
+  const date = parseApiDate(iso)
   if (Number.isNaN(date.getTime())) return '—'
   return dateFormatter.format(date)
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const date = new Date(iso)
+  const date = parseApiDate(iso)
   if (Number.isNaN(date.getTime())) return '—'
   return dateTimeFormatter.format(date)
 }
 
 export function formatShortDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const date = new Date(iso)
+  const date = parseApiDate(iso)
   if (Number.isNaN(date.getTime())) return '—'
   return shortDateTimeFormatter.format(date)
 }
 
+/** Value for an `<input type="date">`, in Swedish time. Defaults to three days from now. */
 export function toDateInputValue(iso?: string | null): string {
-  const date = iso ? new Date(iso) : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-  if (Number.isNaN(date.getTime())) {
-    return new Date().toISOString().slice(0, 10)
-  }
-  return date.toISOString().slice(0, 10)
+  const date = iso ? parseApiDate(iso) : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+  return isoDayFormatter.format(Number.isNaN(date.getTime()) ? new Date() : date)
+}
+
+/** Today's date as "YYYY-MM-DD" in Swedish time. */
+export function todayInputValue(): string {
+  return isoDayFormatter.format(new Date())
 }
 
 export function pluralizeSv(

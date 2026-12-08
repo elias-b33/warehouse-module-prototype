@@ -36,11 +36,12 @@ interface StockMovementsTabProps {
 }
 
 function QuantityChange({ mv }: { mv: StockMovementDto }) {
-  // Reservations are recorded with a negative delta but do not change stock on the shelf.
+  // A reservation only changes what is booked; the stock on the shelf stays the same.
   if (mv.movementType === 'Reservation') {
+    const released = mv.reservedDelta < 0
     return (
-      <span className="text-warn-strong">
-        {formatNumber(Math.abs(mv.quantityDelta))} {mv.unit} bokat
+      <span className={released ? 'text-ink-2' : 'text-warn-strong'}>
+        {formatNumber(Math.abs(mv.reservedDelta))} {mv.unit} {released ? 'släppt' : 'bokat'}
         <span className="block text-xs font-normal text-ink-3">
           saldot oförändrat
         </span>
@@ -48,10 +49,18 @@ function QuantityChange({ mv }: { mv: StockMovementDto }) {
     )
   }
   const positive = mv.quantityDelta > 0
+  // A dispatch releases the list's whole reservation; say so when less was sent.
+  const releasedMore =
+    mv.reservedDelta < 0 && Math.abs(mv.reservedDelta) !== Math.abs(mv.quantityDelta)
   return (
     <span className={positive ? 'text-ink' : mv.quantityDelta < 0 ? 'text-danger' : 'text-ink-3'}>
       {positive ? '+' : ''}
       {formatNumber(mv.quantityDelta)} {mv.unit}
+      {releasedMore && (
+        <span className="block text-xs font-normal text-ink-3">
+          bokat {formatNumber(Math.abs(mv.reservedDelta))} {mv.unit} släppt
+        </span>
+      )}
     </span>
   )
 }

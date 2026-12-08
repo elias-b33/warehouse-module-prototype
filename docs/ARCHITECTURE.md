@@ -232,7 +232,8 @@ erDiagram
         int articleId FK
         int picklistId FK "nullable"
         string movementType "Inleverans | Reservation | Uttag | Retur | Justering"
-        decimal quantityDelta
+        decimal quantityDelta "fysiskt saldo"
+        decimal reservedDelta "reserverat"
         decimal resultingStock
         decimal unitCostSek
         string performedBy
@@ -294,8 +295,10 @@ stateDiagram-v2
 
 ### Viktiga lager- och ekonomiinvarianter
 - **Tillgängligt saldo:** `availableQuantity = stockQuantity - reservedQuantity`.
-- **Reservation (`Godkänd`):** Ökar `Article.reservedQuantity` med `requestedQuantity` och skriver en `StockMovement` av typ `Reservation`.
-- **Uttag (`Skickad`):** Minskar `Article.stockQuantity` med `pickedQuantity` (eller `requestedQuantity` om inget avvikande plockats), frisläpper reservationen (`reservedQuantity`), skriver `StockMovement` av typ `Uttag` samt skapar Outbox-poster mot `Fortnox Ekonomi` (kostnadsverifikation) och `KMA-plattform` (levererade SDB/miljökrav).
+- **Reservation (`Godkänd`):** Ökar `Article.reservedQuantity` med `requestedQuantity` och skriver en `StockMovement` av typ `Reservation` med `quantityDelta = 0` och `reservedDelta = +requestedQuantity` (inget lämnar hyllan).
+- **Packning (`Packad`):** Plockade antal är det som skickas. En rad med `pickedQuantity = 0` är inte plockad; den fylls aldrig i automatiskt (utom när listan packas direkt från `Godkänd` utan plockläge, då packas allt som beställt).
+- **Uttag (`Skickad`):** Minskar `Article.stockQuantity` med `pickedQuantity`, släpper hela reservationen (`reservedQuantity -= requestedQuantity`), skriver `StockMovement` av typ `Uttag` (`reservedDelta = -requestedQuantity`) eller, för en rad där inget plockades, en `Reservation` med `reservedDelta = -requestedQuantity`, samt skapar Outbox-poster mot `Fortnox Ekonomi` (kostnadsverifikation) och `KMA-plattform` (levererade SDB/miljökrav). Summan av `quantityDelta` respektive `reservedDelta` i historiken stämmer därmed med artikelns saldo och reserverade antal.
+- **Vikt och kostnad på listan:** Beställt antal fram till `Packad`, därefter plockat antal (`PicklistQuantities`).
 - **Retur från byggarbetsplats (`/returns`):** Validerar `returnQuantity <= pickedQuantity - returnedQuantity`, ökar `Article.stockQuantity`, uppdaterar `PicklistItem.returnedQuantity`, skriver `StockMovement` av typ `Retur` och skapar kreditsynk i `Fortnox Ekonomi`.
 - **Ekonomiberäkning:**
   - `reservedSek`: summa av aktiva godkända/plockade/packade plocklistor före utleverans.

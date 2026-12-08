@@ -7,6 +7,7 @@ import {
   formatWeight,
   getErrorMessage,
   toDateInputValue,
+  todayInputValue,
 } from '../../lib/format'
 import { validateDecimal } from '../../lib/numberInput'
 import type {
@@ -26,12 +27,6 @@ const VEHICLE_PRESETS = [
   { name: 'Lastbil Scania med bakgavellyft (DEF 456)', maxWeightKg: 6500 },
   { name: 'Kranbil Volvo FH (ABC 123)', maxWeightKg: 12000 },
 ]
-
-function localToday(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 interface BookTransportDrawerProps {
   picklists: PicklistSummaryDto[]
@@ -86,7 +81,7 @@ export function BookTransportDrawer({
   const [driverName, setDriverName] = useState('Per Svensson')
   const [plannedDate, setPlannedDate] = useState(() => {
     const suggested = toDateInputValue()
-    return suggested < localToday() ? localToday() : suggested
+    return suggested < todayInputValue() ? todayInputValue() : suggested
   })
   const [deliveryAddress, setDeliveryAddress] = useState(() => siteAddressFor(initialId))
   const [submitted, setSubmitted] = useState(false)
@@ -115,7 +110,7 @@ export function BookTransportDrawer({
   const loadKg = selected?.totalWeightKg ?? 0
   const loadPct = maxKg ? Math.round((loadKg / maxKg) * 1000) / 10 : 0
   const overweight = maxKg !== null && loadKg > maxKg
-  const today = localToday()
+  const today = todayInputValue()
 
   const errors: Record<string, string> = {}
   if (!picklistId) errors.picklist = 'Välj vilken plocklista som ska levereras.'

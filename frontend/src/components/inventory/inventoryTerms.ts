@@ -39,8 +39,9 @@ export const ENV_CLASS_EXPLANATION =
 export const MOVEMENT_DESCRIPTIONS: Record<StockMovementType, string> = {
   Inleverans: 'Varor som kommit in till lagret från leverantör.',
   Reservation:
-    'Material bokat för en godkänd plocklista. Saldot på hyllan ändras inte, men ledigt saldo minskar.',
-  Uttag: 'Material som lämnat lagret till ett projekt. Saldot minskar.',
+    'Material bokat för en godkänd plocklista, eller en bokning som släpps när en rad inte plockades. Saldot på hyllan ändras inte, bara ledigt saldo.',
+  Uttag:
+    'Material som lämnat lagret till ett projekt. Saldot minskar med det som plockades och listans bokning släpps.',
   Retur: 'Överblivet material som kommit tillbaka från en arbetsplats.',
   Justering: 'Manuell rättning av saldot, t.ex. efter inventering.',
 }

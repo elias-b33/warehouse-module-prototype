@@ -1,4 +1,5 @@
 import { Menu, Plus, RefreshCw, Search } from 'lucide-react'
+import { timeFormatter } from '../../lib/format'
 import { PAGE_TITLES } from '../../lib/router'
 import type { AppPage } from '../../types/navigation'
 
@@ -15,10 +16,6 @@ const PAGE_DESCRIPTIONS: Record<AppPage, string> = {
 const isMac =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
-const timeFormatter = new Intl.DateTimeFormat('sv-SE', {
-  hour: '2-digit',
-  minute: '2-digit',
-})
 
 interface TopBarProps {
   activePage: AppPage

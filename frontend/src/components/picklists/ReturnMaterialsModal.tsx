@@ -45,8 +45,8 @@ export function ReturnMaterialsModal({
   const lines = useMemo(
     () =>
       picklist.items.map((item) => {
-        const delivered =
-          item.pickedQuantity > 0 ? item.pickedQuantity : item.requestedQuantity
+        // The picked quantity is what was sent; a row that was not picked cannot be returned.
+        const delivered = item.pickedQuantity
         const maxReturnable = Math.max(0, delivered - item.returnedQuantity)
         const raw = returnQuantities[item.id] ?? ''
         const qty = raw.trim() === '' ? 0 : Number(raw)

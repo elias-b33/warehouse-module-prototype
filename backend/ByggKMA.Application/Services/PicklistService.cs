@@ -777,7 +777,8 @@ public class PicklistService : IPicklistService
                         PicklistId = picklist.Id,
                         Picklist = picklist,
                         MovementType = StockMovementType.Reservation,
-                        QuantityDelta = -item.RequestedQuantity,
+                        QuantityDelta = 0m,
+                        ReservedDelta = item.RequestedQuantity,
                         ResultingStock = article.StockQuantity,
                         UnitCostSek = item.UnitPriceSnapshotSek,
                         PerformedBy = performedBy,
@@ -817,15 +818,25 @@ public class PicklistService : IPicklistService
                         $"Plocklistan måste vara 'Godkänd' eller 'UnderPlock' för att markeras som 'Packad' (nuvarande status: '{picklist.Status}').");
                 }
 
-                foreach (var item in picklist.Items)
+                if (picklist.Status == PicklistStatus.Godkänd)
                 {
-                    if (item.PickedQuantity <= 0m)
+                    // Packed straight from "approved", without using pick mode: everything
+                    // was packed as ordered.
+                    foreach (var item in picklist.Items)
                     {
                         item.PickedQuantity = item.RequestedQuantity;
                     }
                 }
+                else if (picklist.Items.All(i => i.PickedQuantity <= 0m))
+                {
+                    // Picking was started: the recorded quantities are what gets packed.
+                    // A row left at 0 is not picked; it is never counted as fully picked.
+                    throw new BusinessRuleException(
+                        $"Inget är plockat på {picklist.PicklistNumber} ännu. Registrera plockade antal innan listan packas.");
+                }
 
                 picklist.Status = PicklistStatus.Packad;
+                RecalculateTotals(picklist);
                 await _db.SaveChangesAsync(cancellationToken);
                 break;
             }
@@ -973,8 +984,9 @@ public class PicklistService : IPicklistService
             var item = picklist.Items.FirstOrDefault(i => i.Id == input.PicklistItemId)
                 ?? throw new NotFoundException($"Plocklisterad med ID {input.PicklistItemId} hittades inte på {picklist.PicklistNumber}.");
 
-            var deliveredQty = item.PickedQuantity > 0m ? item.PickedQuantity : item.RequestedQuantity;
-            var remainingReturnable = deliveredQty - item.ReturnedQuantity;
+            // Dispatch records what was sent in PickedQuantity; a row that was not picked
+            // was never delivered and cannot be returned.
+            var remainingReturnable = item.PickedQuantity - item.ReturnedQuantity;
 
             if (input.ReturnQuantity > remainingReturnable)
             {
@@ -1057,54 +1069,86 @@ public class PicklistService : IPicklistService
             return;
         }
 
-        var now = DateTime.UtcNow;
-        decimal dispatchedCostSek = 0m;
+        // What leaves the warehouse is what was picked. Only a list that never entered
+        // picking (still "approved") ships as ordered.
+        var packedAsOrdered = picklist.Status == PicklistStatus.Godkänd;
+        decimal DispatchQuantity(PicklistItem item) =>
+            packedAsOrdered ? item.RequestedQuantity : item.PickedQuantity;
 
-        foreach (var item in picklist.Items)
+        if (picklist.Items.All(i => DispatchQuantity(i) <= 0m))
         {
-            var article = item.Article!;
-            var actualPicked = item.PickedQuantity > 0m ? item.PickedQuantity : item.RequestedQuantity;
-
-            if (article.StockQuantity < actualPicked)
-            {
-                throw new BusinessRuleException(
-                    $"Otillräckligt fysiskt lagersaldo för {article.Sku} ({article.Name}) vid utleverans: saldo {article.StockQuantity:0.##}, uttag {actualPicked:0.##}.");
-            }
+            throw new BusinessRuleException(
+                $"Inget är plockat på {picklist.PicklistNumber}. Registrera plockade antal innan listan skickas.");
         }
 
         foreach (var item in picklist.Items)
         {
             var article = item.Article!;
-            var actualPicked = item.PickedQuantity > 0m ? item.PickedQuantity : item.RequestedQuantity;
-            item.PickedQuantity = actualPicked;
+            var quantity = DispatchQuantity(item);
 
-            article.StockQuantity -= actualPicked;
-            article.ReservedQuantity = Math.Max(0m, article.ReservedQuantity - item.RequestedQuantity);
-            dispatchedCostSek += Math.Round(actualPicked * item.UnitPriceSnapshotSek, 2);
-
-            var movement = new StockMovement
+            if (article.StockQuantity < quantity)
             {
-                ArticleId = article.Id,
-                Article = article,
-                PicklistId = picklist.Id,
-                Picklist = picklist,
-                MovementType = StockMovementType.Uttag,
-                QuantityDelta = -actualPicked,
-                ResultingStock = article.StockQuantity,
-                UnitCostSek = item.UnitPriceSnapshotSek,
-                PerformedBy = performedBy,
-                Note = string.IsNullOrWhiteSpace(note)
-                    ? $"Utleverans {picklist.PicklistNumber} till {picklist.Project?.Code}"
-                    : note.Trim(),
-                CreatedAt = now
-            };
+                throw new BusinessRuleException(
+                    $"Otillräckligt fysiskt lagersaldo för {article.Sku} ({article.Name}) vid utleverans: saldo {article.StockQuantity:0.##}, uttag {quantity:0.##}.");
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        decimal dispatchedCostSek = 0m;
+        var defaultNote = $"Utleverans {picklist.PicklistNumber} till {picklist.Project?.Code}";
+
+        foreach (var item in picklist.Items)
+        {
+            var article = item.Article!;
+            var quantity = DispatchQuantity(item);
+            item.PickedQuantity = quantity;
+
+            // The whole reservation is released, also for rows sent short or not at all.
+            article.ReservedQuantity = Math.Max(0m, article.ReservedQuantity - item.RequestedQuantity);
+
+            StockMovement movement;
+            if (quantity > 0m)
+            {
+                article.StockQuantity -= quantity;
+                dispatchedCostSek += Math.Round(quantity * item.UnitPriceSnapshotSek, 2);
+
+                movement = new StockMovement
+                {
+                    MovementType = StockMovementType.Uttag,
+                    QuantityDelta = -quantity,
+                    ReservedDelta = -item.RequestedQuantity,
+                    Note = string.IsNullOrWhiteSpace(note) ? defaultNote : note.Trim(),
+                };
+            }
+            else
+            {
+                movement = new StockMovement
+                {
+                    MovementType = StockMovementType.Reservation,
+                    QuantityDelta = 0m,
+                    ReservedDelta = -item.RequestedQuantity,
+                    Note = $"Reservation släppt: inget plockat vid utleverans av {picklist.PicklistNumber}",
+                };
+            }
+
+            movement.ArticleId = article.Id;
+            movement.Article = article;
+            movement.PicklistId = picklist.Id;
+            movement.Picklist = picklist;
+            movement.ResultingStock = article.StockQuantity;
+            movement.UnitCostSek = item.UnitPriceSnapshotSek;
+            movement.PerformedBy = performedBy;
+            movement.CreatedAt = now;
 
             picklist.StockMovements.Add(movement);
             _db.StockMovements.Add(movement);
         }
 
         picklist.Status = PicklistStatus.Skickad;
+        RecalculateTotals(picklist);
         await _db.SaveChangesAsync(cancellationToken);
+
+        var shippedItems = picklist.Items.Where(i => i.PickedQuantity > 0m).ToList();
 
         // Outbox: Fortnox Ekonomi cost allocation
         await _integrationService.EnqueueAndDispatchAsync(
@@ -1117,13 +1161,13 @@ public class PicklistService : IPicklistService
                 projectName = picklist.Project?.Name,
                 picklistNumber = picklist.PicklistNumber,
                 amountSek = Math.Round(dispatchedCostSek, 2),
-                itemCount = picklist.Items.Count,
+                itemCount = shippedItems.Count,
                 performedBy
             },
             cancellationToken);
 
-        // Outbox: KMA-plattform compliance & SDB delivery log
-        var sdbCodes = picklist.Items
+        // Outbox: KMA-plattform compliance & SDB delivery log (only for material that left)
+        var sdbCodes = shippedItems
             .Where(i => i.Article is { RequiresSafetyDataSheet: true })
             .Select(i => i.Article!.SafetyDataSheetCode ?? i.Article.Sku)
             .Distinct()
@@ -1138,7 +1182,7 @@ public class PicklistService : IPicklistService
                 projectCode = picklist.Project?.Code,
                 picklistNumber = picklist.PicklistNumber,
                 safetyDataSheetCodes = sdbCodes,
-                ecoCertifications = picklist.Items
+                ecoCertifications = shippedItems
                     .Where(i => i.Article is not null)
                     .Select(i => i.Article!.EcoCertification)
                     .Distinct()
@@ -1197,7 +1241,7 @@ public class PicklistService : IPicklistService
         var orderedItems = picklist.Items
             .OrderBy(i => i.ShelfLocationSnapshot, StringComparer.OrdinalIgnoreCase)
             .ThenBy(i => i.Id)
-            .Select(i => i.ToDto())
+            .Select(i => i.ToDto(picklist.Status))
             .ToList();
 
         var orderedFindings = picklist.Findings
@@ -1284,12 +1328,8 @@ public class PicklistService : IPicklistService
 
     private static void RecalculateTotals(Picklist picklist)
     {
-        picklist.TotalWeightKg = Math.Round(
-            picklist.Items.Sum(i => i.RequestedQuantity * (i.Article?.WeightKg ?? 0m)),
-            2);
-        picklist.TotalCostSek = Math.Round(
-            picklist.Items.Sum(i => i.RequestedQuantity * i.UnitPriceSnapshotSek),
-            2);
+        picklist.TotalWeightKg = PicklistQuantities.TotalWeightKg(picklist);
+        picklist.TotalCostSek = PicklistQuantities.TotalCostSek(picklist);
     }
 
     private static void RecalculateAiReviewStatus(Picklist picklist)

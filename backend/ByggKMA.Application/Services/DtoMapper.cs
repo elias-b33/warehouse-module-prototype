@@ -1,5 +1,6 @@
 using ByggKMA.Application.DTOs;
 using ByggKMA.Domain.Entities;
+using ByggKMA.Domain.Enums;
 
 namespace ByggKMA.Application.Services;
 
@@ -66,6 +67,7 @@ internal static class DtoMapper
             movement.Picklist?.PicklistNumber,
             movement.MovementType,
             movement.QuantityDelta,
+            movement.ReservedDelta,
             movement.ResultingStock,
             movement.UnitCostSek,
             movement.PerformedBy,
@@ -95,12 +97,16 @@ internal static class DtoMapper
             picklist.CreatedAt);
     }
 
-    public static PicklistItemDto ToDto(this PicklistItem item)
+    /// <param name="picklistStatus">
+    /// The list's status: from packing onwards, line weight and cost follow the picked quantity.
+    /// </param>
+    public static PicklistItemDto ToDto(this PicklistItem item, PicklistStatus picklistStatus)
     {
         var article = item.Article;
         var unitWeight = article?.WeightKg ?? 0m;
-        var lineWeight = Math.Round(item.RequestedQuantity * unitWeight, 2);
-        var lineCost = Math.Round(item.RequestedQuantity * item.UnitPriceSnapshotSek, 2);
+        var quantity = PicklistQuantities.Effective(item, picklistStatus);
+        var lineWeight = Math.Round(quantity * unitWeight, 2);
+        var lineCost = Math.Round(quantity * item.UnitPriceSnapshotSek, 2);
 
         return new PicklistItemDto(
             item.Id,

@@ -116,7 +116,7 @@ function WaybillDocument({
                     </td>
                     {delivered ? (
                       <td className="px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
-                        {formatNumber(item.pickedQuantity > 0 ? item.pickedQuantity : item.requestedQuantity)} {item.unit}
+                        {formatNumber(item.pickedQuantity)} {item.unit}
                       </td>
                     ) : (
                       <>

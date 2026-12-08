@@ -107,9 +107,7 @@ public class TransportService : ITransportService
                 : $"Plocklista {picklist.PicklistNumber} är inte godkänd än (status: {PicklistLabel(picklist.Status)}). Granska och godkänn plocklistan innan du bokar transport.");
         }
 
-        var totalWeightKg = Math.Round(
-            picklist.Items.Sum(i => i.RequestedQuantity * (i.Article?.WeightKg ?? 0m)),
-            2);
+        var totalWeightKg = PicklistQuantities.TotalWeightKg(picklist);
         picklist.TotalWeightKg = totalWeightKg;
 
         if (totalWeightKg > request.VehicleMaxWeightKg)

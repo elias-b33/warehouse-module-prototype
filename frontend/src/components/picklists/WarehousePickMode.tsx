@@ -90,6 +90,7 @@ export function WarehousePickMode({
     (item) => (edits[item.id] ?? item.pickedQuantity) <= 0,
   ).length
   const partialCount = incompleteItems.length - unpickedCount
+  const nothingPicked = unpickedCount === sortedItems.length
 
   const updateQty = (itemId: number, next: number, max: number) => {
     const clamped = Math.min(max, Math.max(0, Math.round(next * 100) / 100))
@@ -484,6 +485,7 @@ export function WarehousePickMode({
         confirmLabel="Packa ändå"
         cancelLabel="Fortsätt plocka"
         busy={busy}
+        confirmDisabled={nothingPicked}
         onCancel={() => setConfirmPackOpen(false)}
         onConfirm={() => void finishPacking()}
       >
@@ -501,15 +503,22 @@ export function WarehousePickMode({
             </li>
           ))}
         </ul>
-        {unpickedCount > 0 && (
+        {nothingPicked ? (
           <p>
-            <strong>
-              {unpickedCount === 1
-                ? '1 rad där inget har plockats'
-                : `${unpickedCount} rader där inget har plockats`}
-            </strong>{' '}
-            räknas som fullt plockade när listan packas.
+            <strong>Inget är plockat än.</strong> Registrera vad som plockats innan
+            listan packas.
           </p>
+        ) : (
+          unpickedCount > 0 && (
+            <p>
+              <strong>
+                {unpickedCount === 1
+                  ? '1 rad där inget har plockats'
+                  : `${unpickedCount} rader där inget har plockats`}
+              </strong>{' '}
+              skickas inte. Bokningen i lagret släpps när listan skickas.
+            </p>
+          )
         )}
         {partialCount > 0 && (
           <p>

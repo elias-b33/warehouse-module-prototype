@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using ByggKMA.Api.ExceptionHandling;
 using ByggKMA.Application;
+using ByggKMA.Application.Common.Json;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Infrastructure;
 using ByggKMA.Infrastructure.Ai;
@@ -12,6 +13,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Default port for local development. Only used when nothing else names a URL, so
+// `--urls`, ASPNETCORE_URLS / URLS and launchSettings.json can all override it.
+// (A Kestrel:Endpoints section in appsettings.json would silently win over all of them.)
+if (string.IsNullOrWhiteSpace(builder.Configuration["urls"]))
+{
+    builder.WebHost.UseUrls("http://localhost:5055");
+}
 
 var swedishJsonEncoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement);
 
@@ -22,6 +31,7 @@ builder.Services
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.JsonSerializerOptions.Encoder = swedishJsonEncoder;
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
     });
 
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -29,6 +39,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     options.SerializerOptions.Encoder = swedishJsonEncoder;
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
 });
 
 builder.Services.AddProblemDetails();

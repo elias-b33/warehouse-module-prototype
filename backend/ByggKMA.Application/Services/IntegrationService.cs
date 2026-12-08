@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using ByggKMA.Application.Common.Exceptions;
+using ByggKMA.Application.Common.Json;
 using ByggKMA.Application.DTOs;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Domain.Entities;
@@ -17,7 +18,7 @@ public class IntegrationService : IIntegrationService
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement),
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new JsonStringEnumConverter(), new UtcDateTimeJsonConverter() }
     };
 
     private readonly IByggKmaDbContext _db;
