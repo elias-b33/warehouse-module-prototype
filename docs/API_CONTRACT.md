@@ -834,3 +834,64 @@ Kör om ett misslyckat eller köat Outbox-jobb, ökar `attempts`, uppdaterar `la
 ### `POST /api/integrations/sync-economy/{projectId}`
 Triggar manuell ekonomisynkronisering för angivet projekt mot `Fortnox Ekonomi` med aktuell projektkostnads-payload.
 - **Response `200 OK`:** `IntegrationSyncLogDto`
+
+### `GET /api/integrations/ai-config`
+Returnerar aktiv AI-leverantörskonfiguration samt tillgängliga förkonfigurerade presets (`local-hybrid`, `mistral-eu`, `ollama-local`, `azure-se`, `openai-compatible`). Rå API-nyckel exponeras **aldrig** i svaret (`hasApiKey: true/false`).
+
+- **Response `200 OK` (`AiConfigResponseDto`):**
+```json
+{
+  "presetId": "local-hybrid",
+  "providerName": "ByggKMA Regelmotor",
+  "baseUrl": "",
+  "model": "byggkma-rules-v1",
+  "hasApiKey": false,
+  "requiresApiKey": false,
+  "dataResidency": "100 % Lokal",
+  "timeoutSeconds": 30,
+  "isLiveLlmEnabled": false,
+  "presets": [
+    {
+      "id": "mistral-eu",
+      "label": "Mistral AI (EU / Paris)",
+      "providerName": "Mistral AI",
+      "defaultBaseUrl": "https://api.mistral.ai/v1",
+      "defaultModel": "mistral-small-latest",
+      "recommendedModels": ["mistral-small-latest", "mistral-medium-latest", "ministral-8b-latest"],
+      "requiresApiKey": true,
+      "dataResidency": "EU (Frankrike)",
+      "complianceNote": "Europeisk leverantör (GDPR / EU-datalagring). Rekommenderad för svenska entreprenadbolag."
+    }
+  ]
+}
+```
+
+### `PUT /api/integrations/ai-config`
+Uppdaterar aktiv AI-leverantör, modell, Base URL, timeout eller maskerad API-nyckel i drift (utan omstart) och loggar `AiConfigUpdated` i `IntegrationSyncLog` (utan att lagra API-nyckeln). Om `apiKey` utelämnas och `clearApiKey` är `false` behålls tidigare sparad nyckel.
+
+- **Request Body (`UpdateAiConfigRequest`):**
+```json
+{
+  "presetId": "mistral-eu",
+  "providerName": "Mistral AI",
+  "baseUrl": "https://api.mistral.ai/v1",
+  "model": "mistral-small-latest",
+  "apiKey": "sk-...",
+  "clearApiKey": false,
+  "timeoutSeconds": 30
+}
+```
+- **Response `200 OK`:** `AiConfigResponseDto`
+
+### `POST /api/integrations/ai-config/test`
+Testar anslutningen mot aktiv AI-leverantör (`GET {baseUrl}/models`, 8 s timeout) eller bekräftar lokal deterministisk regelmotor. För Ollama/Mistral returneras även upptäckta modeller (`discoveredModels`) som kan väljas direkt i gränssnittet.
+
+- **Response `200 OK` (`AiConnectionTestResultDto`):**
+```json
+{
+  "success": true,
+  "message": "Anslutning lyckades mot Ollama (http://localhost:11434/v1). 3 modeller hittades.",
+  "latencyMs": 42,
+  "discoveredModels": ["mistral-small3.1", "mistral:7b", "qwen3:8b"]
+}
+```

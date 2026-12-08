@@ -45,7 +45,7 @@ flowchart TB
 
     subgraph InfraLayer["ByggKMA.Infrastructure"]
         EfCore["ByggKmaDbContext (EF Core)\nSQLite (Dev/Demo) -> SQL Server / PostgreSQL"]
-        AiAdapter["IAiReviewProvider\nHybrid Lokal <-> OpenAI / Azure OpenAI / Gemini"]
+        AiAdapter["IAiReviewProvider + IAiConfigurationStore\nHybrid Lokal <-> Mistral AI (EU) | Ollama On-prem | Azure Sweden"]
         ExtAdapters["Externa Adapters (Outbox)\nFortnox | KMA-Webhook | nShift/Transport"]
     end
 
@@ -314,8 +314,14 @@ Granskningsmotorn arbetar i två steg för hög precision, förklarbarhet och dr
    - `KmaSäkerhet`: Flaggor när artiklar med `requiresSafetyDataSheet` eller `requiresPpe` saknar rekommenderad skyddsutrustning (`recommendedPpeSku`) eller öppen KMA-kontrollpunkt.
    - `Lagersaldo`: Kontrollerar `requestedQuantity > availableQuantity` och föreslår `ADJUST_QTY` eller inköpsvarning.
    - `Budget`: Kontrollerar om plocklistan får projektet att närma sig (>85%) eller överskrida `budgetSek`.
-2. **Valfri Live LLM-förstärkning (`AI-modell` / `Hybrid`):**
-   - Om API-nyckel är konfigurerad i `appsettings` / miljövariabler skickas anonymiserad projekt-, KMA- och plocklistekontext till LLM med strikt JSON-schema.
+2. **Pluggbar Live LLM-förstärkning (`AI-modell` / `Hybrid`, EU & On-prem):**
+   - Bakom `IAiReviewProvider` + trådsäker `IAiConfigurationStore` (`AiRuntimeConfigurationStore`) stöds fem färdiga presets utan omstart (via UI eller miljövariabler):
+     - **`local-hybrid`**: 100 % lokal deterministisk regelmotor (ingen extern dataöverföring).
+     - **`mistral-eu`**: **Mistral AI (EU / Paris, Frankrike)** (`https://api.mistral.ai/v1`, t.ex. `mistral-small-latest` / `ministral-8b-latest`) — europeisk GDPR-kompatibel leverantör.
+     - **`ollama-local`**: **Lokal Ollama (on-prem utan API-nyckel)** (`http://localhost:11434/v1`, t.ex. `mistral-small3.1`, `mistral:7b`, `gemma3:12b`, `qwen3:8b`) med automatisk modellsökning via `/v1/models` och 60 s lokal timeout.
+     - **`azure-se`**: **Azure OpenAI (Sweden Central)** för svensk molnregion och företags-DPA.
+     - **`openai-compatible`**: Valfri OpenAI-kompatibel endpoint (LM Studio, vLLM, OpenAI, Gemini).
+   - **Härdad JSON-parsning & hallucinationsskydd:** Svarsparson strippar automatiskt `<think>...</think>`-resonemangsblock (t.ex. Qwen3/Mistral reasoning), markdown-kodblock (` ```json `) och eventuell fritext, samt validerar samtliga returnerade `articleId` strikt mot aktiv artikelkatalog i SQL-databasen.
    - Resultaten slås samman och dedupliceras mot regelmotorns fynd (`source = "Hybrid"` eller `"AI-modell"`). Om extern AI-tjänst saknas eller inte svarar faller motorn sömlöst tillbaka till `Hybrid Lokal` utan driftstopp.
 
 ---
@@ -331,7 +337,7 @@ Lösningen är byggd med tydliga gränssnitt (Dependency Inversion) så att varj
 | **Fortnox Ekonomi** | Simulerad Outbox-adapter som sparar verifikations-JSON i `IntegrationSyncLog` | Live Fortnox REST API v3 (OAuth2 Client Credentials / Refresh Token, `/vouchers` & `/projects`) | Implementera `IExternalIntegrationAdapter` (`FortnoxIntegrationAdapter`) + bakgrundsjobb (`BackgroundService` / Hangfire / MassTransit) som pollar `IntegrationSyncLog` med status `Köad`. |
 | **KMA-plattform** | Intern domänmodell + Outbox-logg för händelser | Webhook / Azure Service Bus mot kundens befintliga KMA-svit (t.ex. SmartDok, Next, Dalux, eget KMA) | Byt `KmaIntegrationAdapter` bakom `IExternalIntegrationAdapter` för att skicka signerade webhooks med SDB-referenser och leveranskvittenser. |
 | **Transport-API** | Simulerad bokning & leveransstatus i `TransportOrder` + Outbox | nShift (Unifaun) / Bring / DHL / åkeriets TMS-API | Implementera `NShiftTransportAdapter` bakom `IExternalIntegrationAdapter` för fraktsedlar, EDI och GPS-spårning. |
-| **AI-Granskning** | Deterministisk regelmotor + heuristik (`Hybrid Lokal`) | Azure OpenAI (EU-region, Sverige Central) / OpenAI / Gemini med Structured Outputs | Konfigurera `AiProvider:ApiKey` & `AiProvider:Endpoint` och koppla `LiveLlmAiReviewProvider` bakom `IAiReviewProvider` med JSON Schema-validering och policy för personuppgiftsmaskning (GDPR). |
+| **AI-Granskning** | Deterministisk regelmotor (`Hybrid Lokal`) + pluggbar live-adapter (`Mistral EU`, `Ollama on-prem`, `Azure Sweden`, `OpenAI-kompatibel`) | Mistral AI (EU/Paris), Azure OpenAI (Sweden Central) eller intern on-prem Ollama/vLLM med Structured Outputs | Byt modell live via `PUT /api/integrations/ai-config` (eller sätt `AI_PRESET`, `MISTRAL_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`) bakom `IAiReviewProvider` + `IAiConfigurationStore`. |
 
 ### Säkerhet, Spårbarhet & Drift i Produktion
 - **Idempotens:** Alla Outbox-händelser i `IntegrationSyncLog` bär `eventType` + `referenceId`, vilket möjliggör idempotenta anrop mot Fortnox och Transport-API vid retry.
