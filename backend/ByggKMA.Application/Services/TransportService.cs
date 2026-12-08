@@ -220,18 +220,21 @@ public class TransportService : ITransportService
                     "Mottagarens namn (signatur) krävs för att kvittera leveransen.");
             }
 
-            transport.RecipientSignature = request.RecipientSignature.Trim();
+            var recipientSignature = request.RecipientSignature.Trim();
+
+            // Dispatch the linked picklist (stock deducted) and mark it Levererad FIRST: if that is
+            // rejected, the transport must not be left saved as delivered while the picklist is not.
+            await _picklistService.EnsureDispatchedForDeliveryAsync(
+                transport.PicklistId,
+                performedBy,
+                request.Note ?? $"Levererad via {transport.TransportNumber}, kvitterad av {recipientSignature}",
+                cancellationToken);
+
+            transport.RecipientSignature = recipientSignature;
             transport.DeliveredAt = DateTime.UtcNow;
             transport.Status = TransportStatus.Levererad;
 
             await _db.SaveChangesAsync(cancellationToken);
-
-            // Ensure linked picklist is dispatched (stock deducted) & marked Levererad
-            await _picklistService.EnsureDispatchedForDeliveryAsync(
-                transport.PicklistId,
-                performedBy,
-                request.Note ?? $"Levererad via {transport.TransportNumber}, kvitterad av {transport.RecipientSignature}",
-                cancellationToken);
 
             await _integrationService.EnqueueAndDispatchAsync(
                 IntegrationSystemName.TransportApi,
