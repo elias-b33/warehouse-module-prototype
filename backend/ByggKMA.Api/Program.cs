@@ -2,8 +2,12 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
+using ByggKMA.Api.ExceptionHandling;
 using ByggKMA.Application;
+using ByggKMA.Application.Interfaces;
 using ByggKMA.Infrastructure;
+using ByggKMA.Infrastructure.Ai;
+using ByggKMA.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,10 +30,12 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHttpClient<IAiReviewProvider, OpenAiCompatibleAiReviewProvider>();
 
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
@@ -48,6 +54,13 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Ensure SQLite database is created and idempotently seeded on startup
+using (var scope = app.Services.CreateScope())
+{
+    var seeder = scope.ServiceProvider.GetRequiredService<ByggKmaSeeder>();
+    await seeder.SeedAsync();
+}
 
 app.UseExceptionHandler();
 
