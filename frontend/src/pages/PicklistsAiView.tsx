@@ -1,47 +1,58 @@
 import {
-  AlertOctagon,
+  AlertTriangle,
   ArrowRight,
+  CalendarDays,
   Check,
   CheckCircle2,
   ClipboardList,
+  Info,
+  Loader2,
   MapPin,
-  PackageCheck,
+  OctagonAlert,
   Plus,
   RotateCcw,
+  ScanSearch,
   Search,
   Send,
   ShieldAlert,
-  Trash2,
   Truck,
   Warehouse,
+  X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AiFindingsPanel } from '../components/picklists/AiFindingsPanel'
+import { ConfirmActionModal } from '../components/picklists/ConfirmActionModal'
 import { CreatePicklistModal } from '../components/picklists/CreatePicklistModal'
+import { PicklistItemsSection } from '../components/picklists/PicklistItemsSection'
+import { PicklistPhaseBadge } from '../components/picklists/PicklistPhaseBadge'
 import { ReturnMaterialsModal } from '../components/picklists/ReturnMaterialsModal'
 import { WarehousePickMode } from '../components/picklists/WarehousePickMode'
-import { Modal } from '../components/ui/Modal'
-import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
 import {
-  AiReviewStatusBadge,
-  CodeBadge,
-  KmaStatusBadge,
-  PicklistStatusBadge,
-  ShelfBadge,
-  StockMovementBadge,
-  TransportStatusBadge,
-} from '../components/ui/StatusBadge'
+  FINDINGS_PANEL_ID,
+  PICKLIST_FILTERS,
+  WORKFLOW_STEPS,
+  getCurrentStepIndex,
+  getPicklistPhase,
+  matchesPicklistFilter,
+  type PicklistFilterKey,
+  type PicklistPhase,
+} from '../components/picklists/picklistWorkflow'
+import {
+  btnGhost,
+  btnPrimary,
+  btnSecondary,
+  focusRing,
+  inputBase,
+} from '../components/picklists/picklistStyles'
+import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
+import { StockMovementBadge, TransportStatusBadge } from '../components/ui/StatusBadge'
 import { useToast } from '../components/ui/ToastProvider'
 import { api } from '../lib/api'
 import {
-  ARTICLE_ENV_CLASS_LABELS,
   ENVIRONMENT_TYPE_LABELS,
-  PICKLIST_STATUS_LABELS,
-  PICKLIST_STEPPER_SHORT_LABELS,
-  PICKLIST_WORKFLOW_STEPS,
+  KMA_STATUS_LABELS,
   formatDate,
   formatNumber,
-  formatSafetyDataSheetCode,
   formatSek,
   formatShortDateTime,
   formatWeight,
@@ -55,265 +66,357 @@ import type {
   AiReviewSummaryDto,
   ArticleDto,
   PicklistDetailDto,
+  PicklistItemDto,
   PicklistStatus,
   PicklistSummaryDto,
   ProjectListItemDto,
 } from '../types/api'
 import type { NavigationIntent } from '../types/navigation'
 
-type QuickTab = 'all' | 'attention' | 'picking' | 'delivered'
-
 interface PicklistsAiViewProps {
   initialPicklistId?: number
   openCreateInitially?: boolean
+  /** With openCreateInitially: preselect this project in the create form */
+  createForProjectId?: number
   onConsumedCreateTrigger?: () => void
+  /** Fires when the user selects (or creates) a different picklist — for URL sync */
+  onSelectedPicklistChange?: (id: number | null) => void
   operatorName: string
   refreshSignal: number
   onDataMutated: () => void
   onNavigate: (intent: NavigationIntent) => void
 }
 
+type DialogKind = 'approveUnreviewed' | 'override' | 'dispatch' | 'deliver' | null
+
+interface LastReview {
+  picklistId: number
+  meta: AiEngineMetadataDto
+  summary: AiReviewSummaryDto
+}
+
+function phaseForDetail(detail: PicklistDetailDto): PicklistPhase {
+  const open = detail.findings.filter((f) => f.resolutionStatus === 'Öppen')
+  return getPicklistPhase({
+    status: detail.status,
+    aiReviewStatus: detail.aiReviewStatus,
+    lastAiReviewedAt: detail.lastAiReviewedAt,
+    itemCount: detail.items.length,
+    openFindingsCount: open.length,
+    criticalFindingsCount: open.filter((f) => f.severity === 'Kritisk').length,
+  })
+}
+
+function phaseForSummary(pl: PicklistSummaryDto): PicklistPhase {
+  return getPicklistPhase({
+    status: pl.status,
+    aiReviewStatus: pl.aiReviewStatus,
+    lastAiReviewedAt: pl.lastAiReviewedAt,
+    itemCount: pl.itemCount,
+    openFindingsCount: pl.openFindingsCount,
+    criticalFindingsCount: pl.criticalFindingsCount,
+  })
+}
+
+const STATUS_FEEDBACK: Partial<
+  Record<PicklistStatus, (pl: PicklistDetailDto) => [string, string]>
+> = {
+  Godkänd: (pl) => [
+    `${pl.picklistNumber} är godkänd`,
+    'Materialet är reserverat i lagret. Nästa steg: lagret plockar.',
+  ],
+  UnderPlock: (pl) => [
+    `Plock startat för ${pl.picklistNumber}`,
+    'Plockläget är öppet, sorterat efter hylla.',
+  ],
+  Packad: (pl) => [
+    `${pl.picklistNumber} är packad`,
+    'Nästa steg: boka transport vid behov och skicka listan.',
+  ],
+  Skickad: (pl) => [
+    `${pl.picklistNumber} är skickad`,
+    'Materialet är draget från lagret och kostnaden bokförd på projektet (Fortnox och KMA-plattformen uppdateras).',
+  ],
+  Levererad: (pl) => [
+    `${pl.picklistNumber} är levererad`,
+    'Överblivet material kan registreras som retur.',
+  ],
+}
+
 export function PicklistsAiView({
   initialPicklistId,
   openCreateInitially,
+  createForProjectId,
   onConsumedCreateTrigger,
+  onSelectedPicklistChange,
   operatorName,
   refreshSignal,
   onDataMutated,
   onNavigate,
 }: PicklistsAiViewProps) {
   const toast = useToast()
+  const detailTopRef = useRef<HTMLDivElement | null>(null)
 
-  const [picklists, setPicklists] = useState<PicklistSummaryDto[]>([])
-  const [projects, setProjects] = useState<ProjectListItemDto[]>([])
-  const [articles, setArticles] = useState<ArticleDto[]>([])
-  const [selectedId, setSelectedId] = useState<number | null>(
-    initialPicklistId ?? null,
-  )
-  const [detail, setDetail] = useState<PicklistDetailDto | null>(null)
-
-  const [search, setSearch] = useState('')
-  const [quickTab, setQuickTab] = useState<QuickTab>('all')
-
-  const [loadingList, setLoadingList] = useState(true)
-  const [loadingDetail, setLoadingDetail] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const [runningReview, setRunningReview] = useState(false)
-  const [applyingBatch, setApplyingBatch] = useState(false)
-  const [lastEngineMeta, setLastEngineMeta] =
-    useState<AiEngineMetadataDto | null>(null)
-  const [lastAiSummary, setLastAiSummary] =
-    useState<AiReviewSummaryDto | null>(null)
-  const [mutatingFindingId, setMutatingFindingId] = useState<number | null>(
-    null,
-  )
-
-  const [updatingStatus, setUpdatingStatus] = useState(false)
-  const [warehouseMode, setWarehouseMode] = useState(false)
-  const [savingPickProgress, setSavingPickProgress] = useState(false)
-
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [showReturnModal, setShowReturnModal] = useState(false)
-  const [showOverrideModal, setShowOverrideModal] = useState(false)
-  const [overrideNote, setOverrideNote] = useState('')
-
-  const [articleSearch, setArticleSearch] = useState('')
-  const [articleDropdownOpen, setArticleDropdownOpen] = useState(false)
-  const [chosenArticle, setChosenArticle] = useState<ArticleDto | null>(null)
-  const [addQty, setAddQty] = useState('1')
-  const [addingItem, setAddingItem] = useState(false)
-  const articlePickerRef = useRef<HTMLDivElement | null>(null)
-
-  const [editingItemId, setEditingItemId] = useState<number | null>(null)
-  const [editingQty, setEditingQty] = useState('')
-
-  useEffect(() => {
-    if (!articleDropdownOpen) return
-    const handlePointerDown = (event: MouseEvent) => {
-      if (
-        articlePickerRef.current &&
-        !articlePickerRef.current.contains(event.target as Node)
-      ) {
-        setArticleDropdownOpen(false)
-      }
-    }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setArticleDropdownOpen(false)
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    window.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      window.removeEventListener('keydown', handleEscape)
-    }
-  }, [articleDropdownOpen])
-
-  useEffect(() => {
-    if (initialPicklistId) {
-      setSelectedId(initialPicklistId)
-    }
-  }, [initialPicklistId])
-
-  useEffect(() => {
-    if (openCreateInitially) {
-      setShowCreateModal(true)
-      onConsumedCreateTrigger?.()
-    }
-  }, [openCreateInitially, onConsumedCreateTrigger])
-
-  const loadListAndRefs = useCallback(async () => {
-    setLoadingList(true)
-    setError(null)
-    try {
-      const [list, projList, artList] = await Promise.all([
-        api.getPicklists({
-          search: search.trim() || undefined,
-        }),
-        api.getProjects(),
-        api.getArticles(),
-      ])
-      setPicklists(list)
-      setProjects(projList)
-      setArticles(artList)
-      setSelectedId((prev) => {
-        if (prev && list.some((p) => p.id === prev)) return prev
-        return list[0]?.id ?? null
-      })
-    } catch (err) {
-      setError(getErrorMessage(err))
-    } finally {
-      setLoadingList(false)
-    }
-  }, [search])
-
-  const loadDetail = useCallback(
-    async (id: number) => {
-      setLoadingDetail(true)
-      try {
-        const result = await api.getPicklist(id)
-        setDetail(result)
-        setWarehouseMode(result.status === 'UnderPlock')
-      } catch (err) {
-        toast.error('Kunde inte hämta plocklista', getErrorMessage(err))
-      } finally {
-        setLoadingDetail(false)
-      }
-    },
-    [toast],
-  )
-
-  useEffect(() => {
-    void loadListAndRefs()
-  }, [loadListAndRefs, refreshSignal])
-
-  useEffect(() => {
-    if (selectedId !== null) {
-      setLastEngineMeta(null)
-      setLastAiSummary(null)
-      void loadDetail(selectedId)
-    } else {
-      setDetail(null)
-    }
-  }, [selectedId, loadDetail, refreshSignal])
-
-  const refreshAfterMutation = async (updated?: PicklistDetailDto) => {
-    if (updated) {
-      setDetail(updated)
-    } else if (selectedId !== null) {
-      await loadDetail(selectedId)
-    }
-    await loadListAndRefs()
-    onDataMutated()
+  // ---------------------------------------------------------------------------
+  // Selection & deep-link props ("adjust state when a prop changes" pattern)
+  // ---------------------------------------------------------------------------
+  const [selectedId, setSelectedId] = useState<number | null>(initialPicklistId ?? null)
+  const [prevInitialId, setPrevInitialId] = useState(initialPicklistId)
+  if (prevInitialId !== initialPicklistId) {
+    setPrevInitialId(initialPicklistId)
+    if (initialPicklistId !== undefined) setSelectedId(initialPicklistId)
   }
 
-  const filteredPicklists = useMemo(() => {
-    return picklists.filter((pl) => {
-      if (quickTab === 'attention') {
-        return (
-          pl.openFindingsCount > 0 ||
-          pl.status === 'Utkast' ||
-          pl.status === 'AiGranskad'
-        )
-      }
-      if (quickTab === 'picking') {
-        return (
-          pl.status === 'Godkänd' ||
-          pl.status === 'UnderPlock' ||
-          pl.status === 'Packad'
-        )
-      }
-      if (quickTab === 'delivered') {
-        return pl.status === 'Skickad' || pl.status === 'Levererad'
-      }
-      return true
-    })
-  }, [picklists, quickTab])
+  const [showCreate, setShowCreate] = useState(Boolean(openCreateInitially))
+  const [createProjectId, setCreateProjectId] = useState<number | undefined>(
+    openCreateInitially ? createForProjectId : undefined,
+  )
+  const [prevOpenCreate, setPrevOpenCreate] = useState(openCreateInitially)
+  if (prevOpenCreate !== openCreateInitially) {
+    setPrevOpenCreate(openCreateInitially)
+    if (openCreateInitially) {
+      setShowCreate(true)
+      setCreateProjectId(createForProjectId)
+    }
+  }
 
-  const activeArticles = useMemo(
-    () => articles.filter((a) => a.isActive),
-    [articles],
+  useEffect(() => {
+    if (openCreateInitially) onConsumedCreateTrigger?.()
+  }, [openCreateInitially, onConsumedCreateTrigger])
+
+  // ---------------------------------------------------------------------------
+  // Data: list, reference data and details (stale responses are ignored)
+  // ---------------------------------------------------------------------------
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<PicklistFilterKey>('all')
+  const [listVersion, setListVersion] = useState(0)
+  const [listState, setListState] = useState<{
+    list: PicklistSummaryDto[]
+    error: string | null
+  } | null>(null)
+
+  const [refsVersion, setRefsVersion] = useState(0)
+  const [projects, setProjects] = useState<ProjectListItemDto[]>([])
+  const [articles, setArticles] = useState<ArticleDto[]>([])
+
+  const [details, setDetails] = useState<Record<number, PicklistDetailDto>>({})
+  const [detailErrors, setDetailErrors] = useState<Record<number, string>>({})
+  const [detailVersion, setDetailVersion] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    const term = search.trim()
+    const timer = window.setTimeout(
+      () => {
+        api
+          .getPicklists({ search: term || undefined })
+          .then((list) => {
+            if (!cancelled) setListState({ list, error: null })
+          })
+          .catch((err: unknown) => {
+            if (!cancelled)
+              setListState((prev) => ({
+                list: prev?.list ?? [],
+                error: getErrorMessage(err),
+              }))
+          })
+      },
+      term ? 250 : 0,
+    )
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [search, refreshSignal, listVersion])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([api.getProjects(), api.getArticles()])
+      .then(([projList, artList]) => {
+        if (cancelled) return
+        setProjects(projList)
+        setArticles(artList)
+      })
+      .catch(() => {
+        // The list/detail requests surface connection problems; reference data is best-effort.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshSignal, refsVersion])
+
+  const list = useMemo(() => listState?.list ?? [], [listState])
+  const effectiveSelectedId = selectedId ?? list[0]?.id ?? null
+
+  useEffect(() => {
+    if (effectiveSelectedId === null) return
+    let cancelled = false
+    const id = effectiveSelectedId
+    api
+      .getPicklist(id)
+      .then((d) => {
+        if (cancelled) return
+        setDetails((prev) => ({ ...prev, [d.id]: d }))
+        setDetailErrors((prev) => {
+          if (!(id in prev)) return prev
+          const next = { ...prev }
+          delete next[id]
+          return next
+        })
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setDetailErrors((prev) => ({ ...prev, [id]: getErrorMessage(err) }))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [effectiveSelectedId, refreshSignal, detailVersion])
+
+  const detail = effectiveSelectedId !== null ? details[effectiveSelectedId] : undefined
+  const detailError =
+    effectiveSelectedId !== null ? detailErrors[effectiveSelectedId] : undefined
+
+  // ---------------------------------------------------------------------------
+  // UI state
+  // ---------------------------------------------------------------------------
+  const [forceMode, setForceMode] = useState<AiForceMode>('Auto')
+  const [runningReview, setRunningReview] = useState(false)
+  const [applyingBatch, setApplyingBatch] = useState(false)
+  const [mutatingFindingId, setMutatingFindingId] = useState<number | null>(null)
+  const [lastReview, setLastReview] = useState<LastReview | null>(null)
+  const [statusBusy, setStatusBusy] = useState<PicklistStatus | null>(null)
+  const [savingPickProgress, setSavingPickProgress] = useState(false)
+  const [pickModeOverride, setPickModeOverride] = useState<Record<number, boolean>>({})
+  const [dialog, setDialog] = useState<DialogKind>(null)
+  const [overrideNote, setOverrideNote] = useState('')
+  const [showReturn, setShowReturn] = useState(false)
+
+  const unitByArticleId = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const a of articles) map.set(a.id, a.unit)
+    for (const i of detail?.items ?? []) map.set(i.articleId, i.unit)
+    return map
+  }, [articles, detail])
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<PicklistFilterKey, number> = {
+      all: list.length,
+      prepare: 0,
+      warehouse: 0,
+      shipped: 0,
+    }
+    for (const pl of list) {
+      if (matchesPicklistFilter(pl.status, 'prepare')) counts.prepare += 1
+      if (matchesPicklistFilter(pl.status, 'warehouse')) counts.warehouse += 1
+      if (matchesPicklistFilter(pl.status, 'shipped')) counts.shipped += 1
+    }
+    return counts
+  }, [list])
+
+  const filteredList = useMemo(
+    () => list.filter((pl) => matchesPicklistFilter(pl.status, filter)),
+    [list, filter],
   )
 
-  const matchingArticles = useMemo(() => {
-    const q = articleSearch.trim().toLowerCase()
-    if (!q) return activeArticles.slice(0, 12)
-    return activeArticles
-      .filter(
-        (a) =>
-          a.sku.toLowerCase().includes(q) ||
-          a.name.toLowerCase().includes(q) ||
-          a.category.toLowerCase().includes(q) ||
-          a.shelfLocation.toLowerCase().includes(q) ||
-          (a.dimensionMm?.toLowerCase().includes(q) ?? false),
-      )
-      .slice(0, 12)
-  }, [activeArticles, articleSearch])
-
-  const openCriticalFindingsCount = useMemo(
+  const phase = detail ? phaseForDetail(detail) : null
+  const openCriticalFindings = useMemo(
     () =>
       detail?.findings.filter(
         (f) => f.resolutionStatus === 'Öppen' && f.severity === 'Kritisk',
-      ).length ?? 0,
+      ) ?? [],
+    [detail],
+  )
+  const shortageItems = useMemo(
+    () =>
+      detail && (detail.status === 'Utkast' || detail.status === 'AiGranskad')
+        ? detail.items.filter((i) => i.requestedQuantity > i.availableQuantity)
+        : [],
     [detail],
   )
 
+  const stockBlocksApproval = shortageItems.length > 0
+  const stockBlockReason =
+    'Kan inte godkännas: lagret har inte tillräckligt för alla rader. Minska antalet eller fyll på lagret.'
+
   const canEditLines =
-    detail !== null &&
-    (detail.status === 'Utkast' || detail.status === 'AiGranskad')
+    detail !== undefined && (detail.status === 'Utkast' || detail.status === 'AiGranskad')
+  const canUsePickMode =
+    detail !== undefined && (detail.status === 'Godkänd' || detail.status === 'UnderPlock')
+  const inPickMode =
+    detail !== undefined &&
+    canUsePickMode &&
+    (pickModeOverride[detail.id] ?? detail.status === 'UnderPlock')
 
-  const canUseWarehouseMode =
-    detail !== null &&
-    (detail.status === 'Godkänd' || detail.status === 'UnderPlock')
+  // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
+  const selectPicklist = (id: number) => {
+    if (id === effectiveSelectedId) return
+    setSelectedId(id)
+    setDialog(null)
+    onSelectedPicklistChange?.(id)
+    // On narrow screens the list sits above the detail — bring the detail into view.
+    if (window.matchMedia('(max-width: 1279px)').matches) {
+      window.requestAnimationFrame(() =>
+        detailTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      )
+    }
+  }
 
-  const canReturnMaterials =
-    detail !== null &&
-    (detail.status === 'Skickad' || detail.status === 'Levererad')
+  const storeDetail = (updated: PicklistDetailDto, options?: { stockChanged?: boolean }) => {
+    setDetails((prev) => ({ ...prev, [updated.id]: updated }))
+    setListVersion((v) => v + 1)
+    if (options?.stockChanged) setRefsVersion((v) => v + 1)
+    onDataMutated()
+  }
 
-  const handleRunAiReview = async (forceMode: AiForceMode) => {
+  const scrollToFindings = () => {
+    const panel = document.getElementById(FINDINGS_PANEL_ID)
+    if (panel) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      panel.focus({ preventScroll: true })
+    }
+  }
+
+  const setPickMode = (id: number, on: boolean) =>
+    setPickModeOverride((prev) => ({ ...prev, [id]: on }))
+
+  // ---------------------------------------------------------------------------
+  // Mutations
+  // ---------------------------------------------------------------------------
+  const handleRunReview = async () => {
     if (!detail) return
+    const target = detail
     setRunningReview(true)
     try {
-      const result = await api.runPicklistAiReview(detail.id, {
+      const result = await api.runPicklistAiReview(target.id, {
         triggeredBy: operatorName,
         forceMode,
       })
-      setLastEngineMeta(result.engineMetadata)
-      setLastAiSummary(result.summary)
-      if (result.summary.totalFindings === 0) {
+      setLastReview({
+        picklistId: target.id,
+        meta: result.engineMetadata,
+        summary: result.summary,
+      })
+      storeDetail(result.picklist)
+      const { totalFindings, criticalCount } = result.summary
+      if (totalFindings === 0) {
         toast.success(
-          'AI-granskning klar — inga avvikelser',
-          `${result.engineMetadata.mode} kontrollerade ${result.engineMetadata.rulesEvaluated} regler på ${result.engineMetadata.executionTimeMs} ms.`,
+          `${target.picklistNumber}: inga problem hittades`,
+          'Listan kan godkännas.',
         )
       } else {
         toast.warning(
-          `AI-granskning klar — ${pluralizeSv(result.summary.totalFindings, 'avvikelse', 'avvikelser')}`,
-          `${pluralizeSv(result.summary.criticalCount, 'kritisk', 'kritiska')}, ${pluralizeSv(result.summary.warningCount, 'varning', 'varningar')}, ${pluralizeSv(result.summary.suggestionCount, 'förslag', 'förslag')}.`,
+          `${target.picklistNumber}: ${pluralizeSv(totalFindings, 'punkt', 'punkter')} att se över`,
+          criticalCount > 0
+            ? `${pluralizeSv(criticalCount, 'kritisk punkt', 'kritiska punkter')} måste åtgärdas eller avvisas innan listan kan godkännas.`
+            : 'Inga kritiska problem – se över varningarna och godkänn.',
         )
+        window.requestAnimationFrame(scrollToFindings)
       }
-      await refreshAfterMutation(result.picklist)
     } catch (err) {
-      toast.error('AI-granskning misslyckades', getErrorMessage(err))
+      toast.error('Kontrollen kunde inte köras', getErrorMessage(err))
     } finally {
       setRunningReview(false)
     }
@@ -321,47 +424,56 @@ export function PicklistsAiView({
 
   const handleApplyFinding = async (finding: AiReviewFindingDto) => {
     if (!detail) return
+    const target = detail
     setMutatingFindingId(finding.id)
     try {
-      const res = await api.applyPicklistFinding(detail.id, finding.id, {
+      const res = await api.applyPicklistFinding(target.id, finding.id, {
         resolvedBy: operatorName,
-        resolutionNote: 'Åtgärdad via 1-klicksåtgärd i AI-granskningen.',
+        resolutionNote:
+          finding.suggestedActionType === 'INFO_ONLY'
+            ? 'Kontrollerad och kvitterad.'
+            : 'Föreslagen ändring genomförd.',
       })
-      toast.success('AI-fynd åtgärdat', res.actionSummary)
-      await refreshAfterMutation(res.picklist)
+      toast.success(
+        finding.suggestedActionType === 'INFO_ONLY' ? 'Punkten är kvitterad' : 'Ändringen är gjord',
+        res.actionSummary,
+      )
+      storeDetail(res.picklist)
     } catch (err) {
-      toast.error('Kunde inte åtgärda fynd', getErrorMessage(err))
+      toast.error('Ändringen kunde inte göras', getErrorMessage(err))
+      setDetailVersion((v) => v + 1)
     } finally {
       setMutatingFindingId(null)
     }
   }
 
-  const handleApplyAllActionable = async (findings: AiReviewFindingDto[]) => {
+  const handleApplyAll = async (findings: AiReviewFindingDto[]) => {
     if (!detail || findings.length === 0) return
+    const target = detail
     setApplyingBatch(true)
-    let appliedCount = 0
-    let latestPicklist: PicklistDetailDto | undefined
+    let applied = 0
+    let latest: PicklistDetailDto | undefined
     try {
       for (const f of findings) {
-        const res = await api.applyPicklistFinding(detail.id, f.id, {
+        const res = await api.applyPicklistFinding(target.id, f.id, {
           resolvedBy: operatorName,
-          resolutionNote: 'Åtgärdad via batch-tillämpning av AI-förslag.',
+          resolutionNote: 'Föreslagen ändring genomförd (alla på en gång).',
         })
-        appliedCount += 1
-        latestPicklist = res.picklist
+        applied += 1
+        latest = res.picklist
       }
       toast.success(
-        `${pluralizeSv(appliedCount, 'rekommendation', 'rekommendationer')} tillämpade`,
-        'Plocklistans rader, vikt och kostnad har uppdaterats.',
+        `${pluralizeSv(applied, 'ändring', 'ändringar')} gjorda på ${target.picklistNumber}`,
+        'Raderna, vikten och kostnaden är uppdaterade.',
       )
-      await refreshAfterMutation(latestPicklist)
     } catch (err) {
       toast.error(
-        `Tillämpade ${appliedCount} av ${findings.length} innan fel uppstod`,
+        `${applied} av ${findings.length} ändringar gjordes innan ett fel uppstod`,
         getErrorMessage(err),
       )
-      await refreshAfterMutation(latestPicklist)
+      setDetailVersion((v) => v + 1)
     } finally {
+      if (latest) storeDetail(latest)
       setApplyingBatch(false)
     }
   }
@@ -369,401 +481,683 @@ export function PicklistsAiView({
   const handleDismissFinding = async (
     finding: AiReviewFindingDto,
     reason: string,
-  ) => {
-    if (!detail) return
+  ): Promise<boolean> => {
+    if (!detail) return false
+    const target = detail
     setMutatingFindingId(finding.id)
     try {
-      const res = await api.dismissPicklistFinding(detail.id, finding.id, {
+      const res = await api.dismissPicklistFinding(target.id, finding.id, {
         resolvedBy: operatorName,
         resolutionNote: reason,
       })
-      toast.info(
-        'Avvikelse ignorerad med motivering',
-        `Loggad av ${operatorName} i revisionsspåret.`,
-      )
-      await refreshAfterMutation(res.picklist)
+      toast.info('Punkten är avvisad', `Motiveringen sparades i KMA-loggen av ${operatorName}.`)
+      storeDetail(res.picklist)
+      return true
     } catch (err) {
-      toast.error('Kunde inte ignorera fynd', getErrorMessage(err))
+      toast.error('Punkten kunde inte avvisas', getErrorMessage(err))
+      return false
     } finally {
       setMutatingFindingId(null)
     }
   }
 
-  const handleTransitionStatus = async (
+  const transition = async (
     targetStatus: PicklistStatus,
     options?: { override?: boolean; note?: string },
-  ) => {
-    if (!detail) return
-    if (
-      targetStatus === 'Godkänd' &&
-      openCriticalFindingsCount > 0 &&
-      !options?.override
-    ) {
-      setOverrideNote('')
-      setShowOverrideModal(true)
-      return
-    }
-
-    setUpdatingStatus(true)
+  ): Promise<boolean> => {
+    if (!detail) return false
+    const target = detail
+    setStatusBusy(targetStatus)
     try {
-      const updated = await api.updatePicklistStatus(detail.id, {
+      const updated = await api.updatePicklistStatus(target.id, {
         targetStatus,
         performedBy: operatorName,
         note: options?.note ?? null,
         overrideOpenCriticalFindings: options?.override ?? false,
       })
-
-      const feedbackByStatus: Partial<
-        Record<PicklistStatus, [string, string]>
-      > = {
-        Godkänd: [
-          `Plocklista ${updated.picklistNumber} godkänd`,
-          'Lagersaldo reserverat — redo för lagergolvet.',
-        ],
-        UnderPlock: [
-          'Lagerplock startat',
-          'Växlar till hyllplatssorterat lager-plockläge.',
-        ],
-        Packad: [
-          `Plocklista ${updated.picklistNumber} packad`,
-          'Redo att boka transport eller skicka utleverans.',
-        ],
-        Skickad: [
-          'Utleverans skickad & saldo draget',
-          'Kostnadsverifikation köad till Fortnox Ekonomi och KMA-händelse loggad.',
-        ],
-        Levererad: [
-          `Plocklista ${updated.picklistNumber} levererad`,
-          'Oanvänt material kan returneras från arbetsplatsen.',
-        ],
-      }
-
-      const [toastTitle, toastDesc] = feedbackByStatus[targetStatus] ?? [
-        `Status ändrad till ${PICKLIST_STATUS_LABELS[targetStatus]}`,
-        '',
-      ]
-      toast.success(toastTitle, toastDesc)
-
-      if (targetStatus === 'UnderPlock') {
-        setWarehouseMode(true)
-      } else if (targetStatus === 'Packad') {
-        setWarehouseMode(false)
-      }
-
-      await refreshAfterMutation(updated)
+      const feedback = STATUS_FEEDBACK[targetStatus]?.(updated)
+      if (feedback) toast.success(feedback[0], feedback[1])
+      storeDetail(updated, {
+        stockChanged: targetStatus === 'Godkänd' || targetStatus === 'Skickad',
+      })
+      return true
     } catch (err) {
-      toast.error('Statusändring misslyckades', getErrorMessage(err))
+      toast.error('Steget kunde inte genomföras', getErrorMessage(err))
+      setDetailVersion((v) => v + 1)
+      return false
     } finally {
-      setUpdatingStatus(false)
+      setStatusBusy(null)
     }
   }
 
-  const handleAddArticle = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!detail || !chosenArticle) return
-    const qty = Number(addQty)
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.warning('Ogiltigt antal', 'Ange ett positivt antal större än 0.')
+  const requestApprove = () => {
+    if (!detail || stockBlocksApproval) return
+    if (detail.aiReviewStatus === 'EjGranskad') {
+      setDialog('approveUnreviewed')
+    } else if (openCriticalFindings.length > 0) {
+      setOverrideNote('')
+      setDialog('override')
+    } else {
+      void transition('Godkänd')
+    }
+  }
+
+  const confirmApproveUnreviewed = async () => {
+    if (openCriticalFindings.length > 0) {
+      setOverrideNote('')
+      setDialog('override')
       return
     }
-    setAddingItem(true)
-    try {
-      const updated = await api.addPicklistItem(detail.id, {
-        articleId: chosenArticle.id,
-        requestedQuantity: qty,
-        notes: null,
-      })
-      toast.success(
-        `${chosenArticle.name} tillagd`,
-        `+${formatNumber(qty)} ${chosenArticle.unit} på ${detail.picklistNumber}.`,
-      )
-      setChosenArticle(null)
-      setArticleSearch('')
-      setAddQty('1')
-      await refreshAfterMutation(updated)
-    } catch (err) {
-      toast.error('Kunde inte lägga till artikel', getErrorMessage(err))
-    } finally {
-      setAddingItem(false)
-    }
+    const ok = await transition('Godkänd', {
+      note: 'Godkänd utan kontroll av listan.',
+    })
+    if (ok) setDialog(null)
   }
 
-  const handleUpdateItemQty = async (itemId: number) => {
-    if (!detail) return
-    const qty = Number(editingQty)
-    if (!Number.isFinite(qty) || qty <= 0) return
-    try {
-      const updated = await api.updatePicklistItem(detail.id, itemId, {
-        requestedQuantity: qty,
-      })
-      toast.success('Antal uppdaterat', 'Totalvikt och kostnad omräknade.')
-      setEditingItemId(null)
-      await refreshAfterMutation(updated)
-    } catch (err) {
-      toast.error('Kunde inte uppdatera rad', getErrorMessage(err))
-    }
+  const confirmOverride = async () => {
+    const note = overrideNote.trim()
+    if (!note) return
+    const ok = await transition('Godkänd', { override: true, note })
+    if (ok) setDialog(null)
   }
 
-  const handleDeleteItem = async (itemId: number, name: string) => {
+  const startPicking = async () => {
     if (!detail) return
-    try {
-      const updated = await api.deletePicklistItem(detail.id, itemId)
-      toast.info('Artikel borttagen', `${name} togs bort från plocklistan.`)
-      await refreshAfterMutation(updated)
-    } catch (err) {
-      toast.error('Kunde inte ta bort artikel', getErrorMessage(err))
+    const id = detail.id
+    if (detail.status === 'UnderPlock') {
+      setPickMode(id, true)
+      return
     }
+    const ok = await transition('UnderPlock')
+    if (ok) setPickMode(id, true)
+  }
+
+  const markPacked = async () => {
+    if (!detail) return
+    const id = detail.id
+    const ok = await transition('Packad')
+    if (ok) setPickMode(id, false)
+  }
+
+  const confirmDispatch = async () => {
+    const ok = await transition('Skickad')
+    if (ok) setDialog(null)
+  }
+
+  const confirmDeliver = async () => {
+    const ok = await transition('Levererad', { note: 'Leverans bekräftad i plocklistan.' })
+    if (ok) setDialog(null)
   }
 
   const handleSavePickProgress = async (
     items: { picklistItemId: number; pickedQuantity: number; notes?: string }[],
-  ) => {
-    if (!detail) return
+  ): Promise<boolean> => {
+    if (!detail) return false
+    const target = detail
     setSavingPickProgress(true)
     try {
-      const updated = await api.updatePickProgress(detail.id, {
+      const updated = await api.updatePickProgress(target.id, {
         performedBy: operatorName,
         items,
       })
-      toast.success('Plockstatus sparad', `Uppdaterad av ${operatorName}.`)
-      await refreshAfterMutation(updated)
+      toast.success('Plockat antal sparat', `${target.picklistNumber} uppdaterad av ${operatorName}.`)
+      storeDetail(updated)
+      return true
     } catch (err) {
-      toast.error('Kunde inte spara plockstatus', getErrorMessage(err))
+      toast.error('Plockat antal kunde inte sparas', getErrorMessage(err))
+      return false
     } finally {
       setSavingPickProgress(false)
     }
   }
 
-  if (loadingList && picklists.length === 0) {
+  const handleAddItem = async (
+    articleId: number,
+    quantity: number,
+    notes?: string | null,
+  ): Promise<boolean> => {
+    if (!detail) return false
+    const target = detail
+    const article = articles.find((a) => a.id === articleId)
+    try {
+      const updated = await api.addPicklistItem(target.id, {
+        articleId,
+        requestedQuantity: quantity,
+        notes: notes ?? null,
+      })
+      toast.success(
+        `${article?.name ?? 'Artikeln'} har lagts till`,
+        `${formatNumber(quantity)} ${article?.unit ?? 'st'} på ${target.picklistNumber}.${
+          target.lastAiReviewedAt ? ' Kontrollera listan igen innan du godkänner.' : ''
+        }`,
+      )
+      storeDetail(updated)
+      return true
+    } catch (err) {
+      toast.error('Artikeln kunde inte läggas till', getErrorMessage(err))
+      return false
+    }
+  }
+
+  const handleUpdateQuantity = async (item: PicklistItemDto, quantity: number) => {
+    if (!detail) return false
+    const target = detail
+    try {
+      const updated = await api.updatePicklistItem(target.id, item.id, {
+        requestedQuantity: quantity,
+      })
+      toast.success(
+        'Antalet är ändrat',
+        `${item.articleName}: ${formatNumber(item.requestedQuantity)} → ${formatNumber(quantity)} ${item.unit}.`,
+      )
+      storeDetail(updated)
+      return true
+    } catch (err) {
+      toast.error('Antalet kunde inte ändras', getErrorMessage(err))
+      return false
+    }
+  }
+
+  const handleDeleteItem = async (item: PicklistItemDto) => {
+    if (!detail) return false
+    const target = detail
+    try {
+      const updated = await api.deletePicklistItem(target.id, item.id)
+      storeDetail(updated)
+      return true
+    } catch (err) {
+      toast.error('Raden kunde inte tas bort', getErrorMessage(err))
+      return false
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+  if (listState === null) {
     return <PageSkeleton />
   }
 
-  const currentStepIdx = detail
-    ? PICKLIST_WORKFLOW_STEPS.indexOf(detail.status)
-    : -1
+  const listError = listState.error
+  const engineMetaForDetail =
+    lastReview && detail && lastReview.picklistId === detail.id ? lastReview : null
+  const currentStep = detail ? getCurrentStepIndex(detail.status) : 0
+  const busy = statusBusy !== null
+
+  const dispatchCost = detail
+    ? detail.items.reduce(
+        (sum, i) =>
+          sum + (i.pickedQuantity > 0 ? i.pickedQuantity : i.requestedQuantity) * i.unitPriceSnapshotSek,
+        0,
+      )
+    : 0
+  const openTransport = detail?.transports.find((t) => t.status !== 'Levererad')
+
+  const renderNextStepActions = () => {
+    if (!detail || !phase) return null
+    switch (phase.key) {
+      case 'empty':
+        return (
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() => document.getElementById('add-article-search')?.focus()}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Lägg till material
+          </button>
+        )
+      case 'notReviewed':
+      case 'reviewOutdated':
+        return (
+          <>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={runningReview || busy}
+              onClick={() => void handleRunReview()}
+            >
+              {runningReview ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ScanSearch className="h-3.5 w-3.5" />
+              )}
+              {phase.key === 'reviewOutdated' ? 'Kontrollera listan igen' : 'Kontrollera listan'}
+            </button>
+            <button
+              type="button"
+              className={btnGhost}
+              disabled={runningReview || busy || stockBlocksApproval}
+              title={stockBlocksApproval ? stockBlockReason : undefined}
+              onClick={requestApprove}
+            >
+              Godkänn utan kontroll…
+            </button>
+          </>
+        )
+      case 'blocked':
+        return (
+          <>
+            <button type="button" className={btnPrimary} onClick={scrollToFindings}>
+              <OctagonAlert className="h-3.5 w-3.5" />
+              Visa det som måste åtgärdas
+            </button>
+            <button
+              type="button"
+              className={btnGhost}
+              disabled={busy || stockBlocksApproval}
+              title={stockBlocksApproval ? stockBlockReason : undefined}
+              onClick={requestApprove}
+            >
+              Godkänn ändå…
+            </button>
+          </>
+        )
+      case 'reviewWarnings':
+      case 'readyToApprove':
+        return (
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy || runningReview || stockBlocksApproval}
+            title={stockBlocksApproval ? stockBlockReason : undefined}
+            onClick={requestApprove}
+          >
+            {statusBusy === 'Godkänd' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            )}
+            Godkänn och reservera lager
+          </button>
+        )
+      case 'approved':
+        return (
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy}
+            onClick={() => void startPicking()}
+          >
+            {statusBusy === 'UnderPlock' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Warehouse className="h-3.5 w-3.5" />
+            )}
+            Starta plock
+          </button>
+        )
+      case 'picking':
+        return inPickMode ? (
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => setPickMode(detail.id, false)}
+          >
+            Visa översikt
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() => setPickMode(detail.id, true)}
+          >
+            <Warehouse className="h-3.5 w-3.5" />
+            Fortsätt plocka
+          </button>
+        )
+      case 'packed':
+        return (
+          <>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={busy}
+              onClick={() => setDialog('dispatch')}
+            >
+              <Send className="h-3.5 w-3.5" />
+              Skicka och dra från lager…
+            </button>
+            {detail.transports.length === 0 && (
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() =>
+                  onNavigate({ page: 'transports', bookTransportPicklistId: detail.id })
+                }
+              >
+                <Truck className="h-3.5 w-3.5" />
+                Boka transport
+              </button>
+            )}
+          </>
+        )
+      case 'shipped':
+        return (
+          <>
+            {openTransport ? (
+              <button
+                type="button"
+                className={btnPrimary}
+                onClick={() => onNavigate({ page: 'transports' })}
+              >
+                <Truck className="h-3.5 w-3.5" />
+                Kvittera leverans under Transporter
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={btnPrimary}
+                disabled={busy}
+                onClick={() => setDialog('deliver')}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Bekräfta leverans…
+              </button>
+            )}
+            <button type="button" className={btnSecondary} onClick={() => setShowReturn(true)}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Registrera retur
+            </button>
+          </>
+        )
+      case 'delivered':
+        return (
+          <button type="button" className={btnSecondary} onClick={() => setShowReturn(true)}>
+            <RotateCcw className="h-3.5 w-3.5" />
+            Registrera retur
+          </button>
+        )
+    }
+  }
 
   return (
     <div className="space-y-5">
-      {error && (
+      {listError && (
         <ErrorBanner
-          title="Kunde inte ladda plocklistor"
-          message={error}
-          onRetry={() => void loadListAndRefs()}
+          title="Plocklistorna kunde inte hämtas"
+          message={listError}
+          onRetry={() => setListVersion((v) => v + 1)}
         />
       )}
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        {/* Sticky Left Master Rail */}
-        <aside className="flex flex-col overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] 2xl:col-span-3">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        {/* ------------------------------------------------------------------ */}
+        {/* List                                                               */}
+        {/* ------------------------------------------------------------------ */}
+        <aside
+          aria-label="Plocklistor"
+          className="flex min-w-0 flex-col overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] 2xl:col-span-3"
+        >
           <div className="border-b border-[#D9DDD9] bg-[#F7F8F7] p-3">
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+              <div className="relative min-w-0 flex-1">
+                <label htmlFor="picklist-search" className="sr-only">
+                  Sök plocklista
+                </label>
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]"
+                  aria-hidden="true"
+                />
                 <input
-                  type="text"
+                  id="picklist-search"
+                  type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Sök nr, titel, projekt…"
-                  className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-2.5 pl-8 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#134E4A] focus:outline-none"
+                  placeholder="Sök nummer, titel eller projekt"
+                  className={`h-9 w-full pr-8 pl-8 ${inputBase}`}
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Rensa sökning"
+                    className={`absolute top-1/2 right-1 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-[#6B7280] hover:text-[#111827] ${focusRing}`}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(true)}
-                title="Ny plocklista"
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[5px] bg-[#134E4A] px-2.5 text-xs font-medium text-white hover:bg-[#0F3F3C]"
+                onClick={() => {
+                  setCreateProjectId(undefined)
+                  setShowCreate(true)
+                }}
+                className={btnPrimary}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Ny
+                Ny lista
               </button>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#CFD5D2] bg-white p-0.5 text-[11px]">
-              {(
-                [
-                  ['all', 'Alla'],
-                  ['attention', 'Åtgärd'],
-                  ['picking', 'Plock'],
-                  ['delivered', 'Klar'],
-                ] as const
-              ).map(([tab, label]) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setQuickTab(tab)}
-                  className={`rounded-[4px] py-1 font-medium transition-colors ${
-                    quickTab === tab
-                      ? 'bg-[#134E4A] text-white'
-                      : 'text-[#4B5563] hover:text-[#111827]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div
+              className="mt-2.5 flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Filtrera plocklistor"
+            >
+              {PICKLIST_FILTERS.map((f) => {
+                const active = filter === f.key
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    aria-pressed={active}
+                    title={f.description}
+                    onClick={() => setFilter(f.key)}
+                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${focusRing} ${
+                      active
+                        ? 'border-[#134E4A] bg-[#134E4A] text-white'
+                        : 'border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F3F4F2]'
+                    }`}
+                  >
+                    {f.label}
+                    <span
+                      className={`rounded-full px-1.5 text-[11px] tabular-nums ${
+                        active ? 'bg-white/20 text-white' : 'bg-[#ECEEEB] text-[#374151]'
+                      }`}
+                    >
+                      {filterCounts[f.key]}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 
-          <div className="divide-y divide-[#E8EBE8] overflow-y-auto">
-            {filteredPicklists.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[#6B7280]">
-                <ClipboardList className="mx-auto mb-2 h-4 w-4 text-[#9CA3AF]" />
-                Inga plocklistor i detta filter.
-              </div>
-            ) : (
-              filteredPicklists.map((pl) => {
-                const selected = pl.id === selectedId
-                return (
+          <ul className="max-h-80 divide-y divide-[#E8EBE8] overflow-y-auto xl:max-h-none">
+            {filteredList.length === 0 ? (
+              <li className="p-6 text-center text-xs text-[#4B5563]">
+                <ClipboardList className="mx-auto mb-2 h-5 w-5 text-[#6B7280]" aria-hidden="true" />
+                <p className="font-medium text-[#111827]">
+                  {list.length === 0 && !search
+                    ? 'Inga plocklistor ännu'
+                    : 'Inga plocklistor matchar'}
+                </p>
+                <p className="mt-1">
+                  {list.length === 0 && !search
+                    ? 'Skapa en ny lista för att beställa material från lagret.'
+                    : 'Ändra sökningen eller välj ett annat filter.'}
+                </p>
+                {(search || filter !== 'all') && (
                   <button
-                    key={pl.id}
                     type="button"
-                    onClick={() => setSelectedId(pl.id)}
-                    className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors ${
-                      selected
-                        ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
-                        : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
-                    }`}
+                    onClick={() => {
+                      setSearch('')
+                      setFilter('all')
+                    }}
+                    className={`mt-2 rounded px-1 font-medium text-[#134E4A] hover:underline ${focusRing}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <CodeBadge>{pl.picklistNumber}</CodeBadge>
-                      <PicklistStatusBadge status={pl.status} />
-                    </div>
-                    <p className="mt-1.5 truncate text-[13px] font-medium text-[#111827]">
-                      {pl.title}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">
-                      {pl.projectCode} · {pl.projectName}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                      <div>
-                        {pl.criticalFindingsCount > 0 ? (
-                          <span className="font-semibold text-[#B91C1C]">
-                            {pluralizeSv(
-                              pl.criticalFindingsCount,
-                              'kritisk',
-                              'kritiska',
-                            )}
-                          </span>
-                        ) : pl.openFindingsCount > 0 ? (
-                          <span className="font-medium text-[#B45309]">
-                            {pluralizeSv(
-                              pl.openFindingsCount,
-                              'avvikelse',
-                              'avvikelser',
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-[#6B7280]">
-                            {pluralizeSv(pl.itemCount, 'rad', 'rader')}
-                          </span>
-                        )}
-                      </div>
-                      <span className="font-medium whitespace-nowrap text-[#111827]">
-                        {formatSek(pl.totalCostSek)}
-                      </span>
-                    </div>
+                    Visa alla plocklistor
                   </button>
+                )}
+              </li>
+            ) : (
+              filteredList.map((pl) => {
+                const selected = pl.id === effectiveSelectedId
+                const plPhase = phaseForSummary(pl)
+                return (
+                  <li key={pl.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectPicklist(pl.id)}
+                      aria-current={selected ? 'true' : undefined}
+                      className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none focus-visible:ring-inset ${
+                        selected
+                          ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
+                          : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <span className="font-mono text-xs font-medium text-[#374151]">
+                          {pl.picklistNumber}
+                        </span>
+                        <PicklistPhaseBadge phase={plPhase} size="sm" />
+                      </div>
+                      <p className="mt-1.5 truncate text-[13px] font-medium text-[#111827]">
+                        {pl.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11.5px] text-[#4B5563]">
+                        {pl.projectCode} · {pl.projectName}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-[#4B5563] tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                          Behövs {formatDate(pl.neededByDate)}
+                        </span>
+                        <span className="font-medium whitespace-nowrap text-[#111827]">
+                          {formatSek(pl.totalCostSek)}
+                        </span>
+                      </div>
+                    </button>
+                  </li>
                 )
               })
             )}
-          </div>
+          </ul>
         </aside>
 
-        {/* Right Detail Workspace */}
-        <div className="space-y-5 xl:col-span-8 2xl:col-span-9">
-          {!detail || loadingDetail ? (
-            <div className="rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-center text-xs text-[#6B7280]">
-              {loadingDetail
-                ? 'Laddar plocklista, artikelrader och fynd…'
-                : 'Välj en plocklista till vänster eller skapa en ny.'}
+        {/* ------------------------------------------------------------------ */}
+        {/* Detail                                                             */}
+        {/* ------------------------------------------------------------------ */}
+        <div ref={detailTopRef} className="min-w-0 scroll-mt-20 space-y-5 xl:col-span-8 2xl:col-span-9">
+          {effectiveSelectedId === null ? (
+            <div className="rounded-[6px] border border-dashed border-[#CFD5D2] bg-white p-10 text-center text-xs text-[#4B5563]">
+              <p className="font-medium text-[#111827]">Ingen plocklista vald</p>
+              <p className="mt-1">Välj en lista eller skapa en ny för att beställa material.</p>
             </div>
+          ) : !detail ? (
+            detailError ? (
+              <ErrorBanner
+                title="Plocklistan kunde inte hämtas"
+                message={detailError}
+                onRetry={() => setDetailVersion((v) => v + 1)}
+              />
+            ) : (
+              <div
+                className="flex items-center justify-center gap-2 rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-xs text-[#4B5563]"
+                role="status"
+              >
+                <Loader2 className="h-4 w-4 animate-spin text-[#134E4A]" />
+                Hämtar plocklistan…
+              </div>
+            )
           ) : (
             <>
-              {/* Header + Connected 7-Step Track */}
-              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                <div className="p-5">
+              {/* Header */}
+              <section
+                aria-labelledby="picklist-title"
+                className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white"
+              >
+                <div className="p-4 sm:p-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <CodeBadge>{detail.picklistNumber}</CodeBadge>
-                        <PicklistStatusBadge status={detail.status} />
-                        <KmaStatusBadge status={detail.project.kmaStatus} />
-                        <span className="text-[#D1D5DB]">·</span>
-                        <AiReviewStatusBadge status={detail.aiReviewStatus} />
+                        <span className="font-mono text-xs font-medium text-[#374151]">
+                          {detail.picklistNumber}
+                        </span>
+                        {phase && <PicklistPhaseBadge phase={phase} />}
                       </div>
-                      <h2 className="text-lg font-semibold text-[#111827]">
+                      <h2 id="picklist-title" className="text-lg font-semibold text-[#111827]">
                         {detail.title}
                       </h2>
                       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[#4B5563]">
                         <button
                           type="button"
                           onClick={() =>
-                            onNavigate({
-                              page: 'projects',
-                              projectId: detail.project.id,
-                            })
+                            onNavigate({ page: 'projects', projectId: detail.project.id })
                           }
-                          className="font-medium text-[#134E4A] hover:underline"
+                          className={`rounded font-medium text-[#134E4A] hover:underline ${focusRing}`}
                         >
                           {detail.project.code} · {detail.project.name}
                         </button>
-                        <span>
-                          {ENVIRONMENT_TYPE_LABELS[detail.project.environmentType]}
-                        </span>
+                        <span>{ENVIRONMENT_TYPE_LABELS[detail.project.environmentType]}</span>
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-[#9CA3AF]" />
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
                           {detail.project.siteAddress}
                         </span>
-                        <span className="whitespace-nowrap">
-                          Behov: {formatDate(detail.neededByDate)}
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                          Behövs {formatDate(detail.neededByDate)}
                         </span>
+                        <span className="whitespace-nowrap">Beställd av {detail.createdBy}</span>
                       </div>
+                      {detail.project.kmaStatus !== 'Godkänd' && (
+                        <p
+                          className="inline-flex items-center gap-1 text-[11.5px] text-[#4B5563]"
+                          title="Gäller projektet, inte plocklistan. Öppna projektet för att se vilka KMA-punkter som är öppna."
+                        >
+                          <Info className="h-3 w-3" aria-hidden="true" />
+                          Projektets KMA-status: {KMA_STATUS_LABELS[detail.project.kmaStatus]}
+                        </p>
+                      )}
                       {detail.notes && (
-                        <p className="pt-1 text-xs text-[#4B5563]">
-                          <span className="font-medium text-[#111827]">
-                            Notering:
-                          </span>{' '}
+                        <p className="pt-1 text-xs text-[#374151]">
+                          <span className="font-medium text-[#111827]">Notering:</span>{' '}
                           {detail.notes}
                         </p>
                       )}
                     </div>
 
-                    <div className="flex shrink-0 divide-x divide-[#D9DDD9] rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] tabular-nums">
+                    <dl className="flex shrink-0 divide-x divide-[#D9DDD9] self-start rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] tabular-nums">
                       <div className="px-3.5 py-2 text-right">
-                        <p className="text-[10.5px] font-medium text-[#6B7280] uppercase">
-                          Totalvikt
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                        <dt className="text-[11px] font-medium text-[#4B5563]">Vikt</dt>
+                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
                           {formatWeight(detail.totalWeightKg)}
-                        </p>
+                        </dd>
                       </div>
                       <div className="px-3.5 py-2 text-right">
-                        <p className="text-[10.5px] font-medium text-[#6B7280] uppercase">
-                          Materialvärde
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                        <dt className="text-[11px] font-medium text-[#4B5563]">Materialvärde</dt>
+                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
                           {formatSek(detail.totalCostSek)}
-                        </p>
+                        </dd>
                       </div>
-                    </div>
+                    </dl>
                   </div>
 
-                  {/* Connected 7-Step Horizontal Track */}
-                  <div className="mt-5 overflow-x-auto border-t border-[#E8EBE8] pt-4">
-                    <ol className="flex min-w-[560px] items-start justify-between">
-                      {PICKLIST_WORKFLOW_STEPS.map((step, idx) => {
-                        const isDone = idx < currentStepIdx
-                        const isCurrent = idx === currentStepIdx
-                        const isLast =
-                          idx === PICKLIST_WORKFLOW_STEPS.length - 1
+                  {/* Progress track */}
+                  <div className="mt-5 border-t border-[#E8EBE8] pt-4">
+                    <p className="text-xs font-medium text-[#374151] sm:hidden">
+                      {currentStep < WORKFLOW_STEPS.length
+                        ? `Steg ${currentStep + 1} av ${WORKFLOW_STEPS.length}: ${WORKFLOW_STEPS[currentStep].label}`
+                        : 'Alla steg klara'}
+                    </p>
+                    <ol className="mt-2 flex items-start sm:mt-0" aria-label="Arbetsflöde">
+                      {WORKFLOW_STEPS.map((step, idx) => {
+                        const isDone = idx < currentStep
+                        const isCurrent = idx === currentStep
+                        const isLast = idx === WORKFLOW_STEPS.length - 1
                         return (
                           <li
-                            key={step}
+                            key={step.label}
+                            aria-current={isCurrent ? 'step' : undefined}
+                            title={step.description}
                             className="relative flex flex-1 flex-col items-center text-center"
                           >
                             {!isLast && (
                               <span
                                 aria-hidden="true"
-                                className={`absolute top-2.5 left-1/2 h-[1.5px] w-full ${
+                                className={`absolute top-2.5 left-1/2 h-[2px] w-full ${
                                   isDone ? 'bg-[#134E4A]' : 'bg-[#D9DDD9]'
                                 }`}
                               />
@@ -774,25 +1168,21 @@ export function PicklistsAiView({
                                   ? 'bg-[#134E4A] text-white ring-4 ring-[#134E4A]/15'
                                   : isDone
                                     ? 'bg-[#134E4A] text-white'
-                                    : 'border border-[#CFD5D2] bg-white text-[#6B7280]'
+                                    : 'border border-[#CFD5D2] bg-white text-[#4B5563]'
                               }`}
                             >
-                              {isDone ? (
-                                <Check className="h-3 w-3" />
-                              ) : (
-                                idx + 1
-                              )}
+                              {isDone ? <Check className="h-3 w-3" aria-label="klart" /> : idx + 1}
                             </span>
                             <span
-                              className={`mt-1.5 px-1 text-[11px] whitespace-nowrap ${
+                              className={`mt-1.5 hidden px-1 text-[11.5px] whitespace-nowrap sm:block ${
                                 isCurrent
                                   ? 'font-semibold text-[#111827]'
                                   : isDone
                                     ? 'font-medium text-[#374151]'
-                                    : 'text-[#6B7280]'
+                                    : 'text-[#4B5563]'
                               }`}
                             >
-                              {PICKLIST_STEPPER_SHORT_LABELS[step]}
+                              {step.label}
                             </span>
                           </li>
                         )
@@ -801,505 +1191,79 @@ export function PicklistsAiView({
                   </div>
                 </div>
 
-                {/* Contextual Action Footer Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D9DDD9] bg-[#F7F8F7] px-5 py-3">
-                  <p className="text-xs text-[#4B5563]">
-                    {detail.status === 'Utkast' &&
-                      'Kör AI-granskning eller godkänn för att reservera saldo.'}
-                    {detail.status === 'AiGranskad' &&
-                      (openCriticalFindingsCount > 0 ? (
-                        <span className="font-medium text-[#B91C1C]">
-                          {pluralizeSv(
-                            openCriticalFindingsCount,
-                            'kritisk avvikelse',
-                            'kritiska avvikelser',
-                          )}{' '}
-                          öppna — åtgärda nedan före godkännande.
-                        </span>
-                      ) : (
-                        'Granskning klar utan kritiska hinder. Redo för godkännande.'
-                      ))}
-                    {detail.status === 'Godkänd' &&
-                      'Saldo reserverat. Starta lagerplock eller öppna plockläge.'}
-                    {detail.status === 'UnderPlock' &&
-                      'Lagerplock pågår. Bocka av hyllplatser och markera packad.'}
-                    {detail.status === 'Packad' &&
-                      `Packad (${formatWeight(detail.totalWeightKg)}). Boka transport eller registrera utleverans.`}
-                    {detail.status === 'Skickad' &&
-                      'Utleverans skickad & bokförd. Kvittera leverans eller registrera retur.'}
-                    {detail.status === 'Levererad' &&
-                      `Levererad till ${detail.project.siteAddress}. Överblivet material kan returneras.`}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {(detail.status === 'Utkast' ||
-                      detail.status === 'AiGranskad') && (
-                      <button
-                        type="button"
-                        disabled={updatingStatus || detail.items.length === 0}
-                        onClick={() => void handleTransitionStatus('Godkänd')}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Godkänn &amp; reservera saldo
-                      </button>
-                    )}
-
-                    {canUseWarehouseMode && (
-                      <button
-                        type="button"
-                        onClick={() => setWarehouseMode((prev) => !prev)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
-                      >
-                        <Warehouse className="h-3.5 w-3.5 text-[#4B5563]" />
-                        {warehouseMode ? 'Standardvy' : 'Lager-plockläge'}
-                      </button>
-                    )}
-
-                    {detail.status === 'Godkänd' && (
-                      <button
-                        type="button"
-                        disabled={updatingStatus}
-                        onClick={() =>
-                          void handleTransitionStatus('UnderPlock')
-                        }
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
-                      >
-                        Starta lagerplock
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-
-                    {detail.status === 'UnderPlock' && (
-                      <button
-                        type="button"
-                        disabled={updatingStatus}
-                        onClick={() => void handleTransitionStatus('Packad')}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
-                      >
-                        <PackageCheck className="h-3.5 w-3.5" />
-                        Markera packad
-                      </button>
-                    )}
-
-                    {detail.status === 'Packad' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onNavigate({
-                              page: 'transports',
-                              bookTransportPicklistId: detail.id,
-                            })
-                          }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
-                        >
-                          <Truck className="h-3.5 w-3.5 text-[#4B5563]" />
-                          Boka transport
-                        </button>
-                        <button
-                          type="button"
-                          disabled={updatingStatus}
-                          onClick={() => void handleTransitionStatus('Skickad')}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          Skicka utleverans
-                        </button>
-                      </>
-                    )}
-
-                    {detail.status === 'Skickad' && (
-                      <button
-                        type="button"
-                        disabled={updatingStatus}
-                        onClick={() => void handleTransitionStatus('Levererad')}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Markera levererad
-                      </button>
-                    )}
-
-                    {canReturnMaterials && (
-                      <button
-                        type="button"
-                        onClick={() => setShowReturnModal(true)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5 text-[#4B5563]" />
-                        Registrera retur
-                      </button>
-                    )}
+                {/* Next step */}
+                {phase && (
+                  <div
+                    className={`flex flex-col gap-3 border-t px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between ${
+                      phase.tone === 'danger'
+                        ? 'border-[#F1C4C4] bg-[#FEF6F6]'
+                        : phase.tone === 'attention'
+                          ? 'border-[#F3E3BC] bg-[#FFFCF3]'
+                          : 'border-[#D9DDD9] bg-[#F7F8F7]'
+                    }`}
+                  >
+                    <div className="min-w-0 text-xs">
+                      <p className="font-semibold text-[#111827]">
+                        {phase.key === 'delivered' ? 'Klart' : 'Nästa steg'}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed text-[#374151]">{phase.hint}</p>
+                      {shortageItems.length > 0 && (
+                        <p className="mt-1 inline-flex items-start gap-1 font-medium text-[#B45309]">
+                          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                          {shortageItems.length === 1
+                            ? `${shortageItems[0].articleName} finns inte i tillräckligt antal i lagret.`
+                            : `${shortageItems.length} rader finns inte i tillräckligt antal i lagret.`}{' '}
+                          Minska antalet eller fyll på lagret innan listan godkänns.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {renderNextStepActions()}
+                    </div>
                   </div>
-                </div>
+                )}
               </section>
 
-              {warehouseMode && canUseWarehouseMode ? (
+              {inPickMode ? (
                 <WarehousePickMode
+                  key={detail.id}
                   picklist={detail}
                   saving={savingPickProgress}
+                  packing={statusBusy === 'Packad'}
                   onSaveProgress={handleSavePickProgress}
-                  onCompletePacked={() => handleTransitionStatus('Packad')}
-                  onExitPickMode={() => setWarehouseMode(false)}
+                  onCompletePacked={markPacked}
+                  onExitPickMode={() => setPickMode(detail.id, false)}
                 />
               ) : (
                 <>
-                  <AiFindingsPanel
+                  {(canEditLines || detail.findings.length > 0) && (
+                    <AiFindingsPanel
+                      key={detail.id}
+                      picklist={detail}
+                      unitByArticleId={unitByArticleId}
+                      runningReview={runningReview}
+                      applyingBatch={applyingBatch}
+                      lastEngineMeta={engineMetaForDetail?.meta ?? null}
+                      lastSummary={engineMetaForDetail?.summary ?? null}
+                      forceMode={forceMode}
+                      onForceModeChange={setForceMode}
+                      onRunReview={handleRunReview}
+                      onApplyFinding={handleApplyFinding}
+                      onApplyAllActionable={handleApplyAll}
+                      onDismissFinding={handleDismissFinding}
+                      mutatingFindingId={mutatingFindingId}
+                    />
+                  )}
+
+                  <PicklistItemsSection
+                    key={`items-${detail.id}`}
                     picklist={detail}
-                    runningReview={runningReview}
-                    applyingBatch={applyingBatch}
-                    lastEngineMeta={lastEngineMeta}
-                    lastSummary={lastAiSummary}
-                    onRunReview={handleRunAiReview}
-                    onApplyFinding={handleApplyFinding}
-                    onApplyAllActionable={handleApplyAllActionable}
-                    onDismissFinding={handleDismissFinding}
-                    mutatingFindingId={mutatingFindingId}
+                    articles={articles}
+                    canEditLines={canEditLines}
+                    onAddItem={handleAddItem}
+                    onUpdateQuantity={handleUpdateQuantity}
+                    onDeleteItem={handleDeleteItem}
                   />
-
-                  {/* Material Lines ERP Table */}
-                  <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-3">
-                      <h3 className="text-[13px] font-semibold text-[#111827]">
-                        Materialrader ({detail.items.length})
-                      </h3>
-                      <span className="text-xs whitespace-nowrap text-[#4B5563] tabular-nums">
-                        {formatWeight(detail.totalWeightKg)} ·{' '}
-                        <strong className="font-semibold text-[#111827]">
-                          {formatSek(detail.totalCostSek)}
-                        </strong>
-                      </span>
-                    </div>
-
-                    {canEditLines && (
-                      <form
-                        onSubmit={(e) => void handleAddArticle(e)}
-                        className="flex flex-col gap-2 border-b border-[#D9DDD9] bg-[#F7F8F7] px-4 py-3 sm:flex-row sm:items-start"
-                      >
-                        <div ref={articlePickerRef} className="relative flex-1">
-                          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
-                          <input
-                            type="text"
-                            value={
-                              chosenArticle
-                                ? `${chosenArticle.sku} — ${chosenArticle.name}`
-                                : articleSearch
-                            }
-                            onFocus={() => setArticleDropdownOpen(true)}
-                            onChange={(e) => {
-                              setChosenArticle(null)
-                              setArticleSearch(e.target.value)
-                              setArticleDropdownOpen(true)
-                            }}
-                            placeholder="Lägg till artikel (sök SKU, namn, dimension eller hyllplats)…"
-                            className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-3 pl-8 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#134E4A] focus:outline-none"
-                          />
-
-                          {articleDropdownOpen && !chosenArticle && (
-                            <div className="absolute right-0 left-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-[5px] border border-[#CFD5D2] bg-white shadow-lg">
-                              {matchingArticles.length === 0 ? (
-                                <p className="px-3.5 py-3 text-xs text-[#6B7280]">
-                                  Inga matchande artiklar.
-                                </p>
-                              ) : (
-                                matchingArticles.map((art) => (
-                                  <button
-                                    key={art.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setChosenArticle(art)
-                                      setArticleDropdownOpen(false)
-                                    }}
-                                    className="flex w-full items-center justify-between gap-3 border-b border-[#E8EBE8] px-3.5 py-2 text-left last:border-b-0 hover:bg-[#F7F8F7]"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-2">
-                                        <CodeBadge>{art.sku}</CodeBadge>
-                                        <span className="truncate text-xs font-medium text-[#111827]">
-                                          {art.name}
-                                        </span>
-                                      </div>
-                                      <p className="mt-0.5 text-[11px] text-[#6B7280]">
-                                        Hylla {art.shelfLocation} ·{' '}
-                                        {
-                                          ARTICLE_ENV_CLASS_LABELS[
-                                            art.environmentClass
-                                          ]
-                                        }{' '}
-                                        · {art.ecoCertification}
-                                      </p>
-                                    </div>
-                                    <div className="shrink-0 text-right tabular-nums">
-                                      <p
-                                        className={`text-xs font-medium whitespace-nowrap ${
-                                          art.isLowStock
-                                            ? 'text-[#B91C1C]'
-                                            : 'text-[#134E4A]'
-                                        }`}
-                                      >
-                                        Ledigt:{' '}
-                                        {formatNumber(art.availableQuantity)}{' '}
-                                        {art.unit}
-                                      </p>
-                                      <p className="text-[11px] whitespace-nowrap text-[#6B7280]">
-                                        {formatSek(art.unitPriceSek)}
-                                      </p>
-                                    </div>
-                                  </button>
-                                ))
-                              )}
-                            </div>
-                          )}
-
-                          {chosenArticle && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#4B5563]">
-                              <ShelfBadge location={chosenArticle.shelfLocation} />
-                              <span
-                                className={`font-medium tabular-nums ${
-                                  chosenArticle.isLowStock
-                                    ? 'text-[#B91C1C]'
-                                    : 'text-[#134E4A]'
-                                }`}
-                              >
-                                Ledigt:{' '}
-                                {formatNumber(chosenArticle.availableQuantity)}{' '}
-                                {chosenArticle.unit}
-                              </span>
-                              <span>{formatSek(chosenArticle.unitPriceSek)}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setChosenArticle(null)
-                                  setArticleSearch('')
-                                  setArticleDropdownOpen(true)
-                                }}
-                                className="font-medium text-[#134E4A] hover:underline"
-                              >
-                                Byt
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="0.1"
-                            step="any"
-                            value={addQty}
-                            onChange={(e) => setAddQty(e.target.value)}
-                            aria-label="Antal"
-                            className="h-8 w-20 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-right text-xs font-medium text-[#111827] tabular-nums focus:border-[#134E4A] focus:outline-none"
-                          />
-                          <button
-                            type="submit"
-                            disabled={!chosenArticle || addingItem}
-                            className="inline-flex h-8 items-center gap-1 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-40"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Lägg till
-                          </button>
-                        </div>
-                      </form>
-                    )}
-
-                    {detail.items.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-[#6B7280]">
-                        Inga artikelrader ännu. Lägg till material ovan.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
-                            <tr>
-                              <th className="px-4 py-2 whitespace-nowrap">
-                                Hylla
-                              </th>
-                              <th className="px-4 py-2">Artikel &amp; KMA</th>
-                              <th className="px-3 py-2 text-right whitespace-nowrap">
-                                Begärt
-                              </th>
-                              <th className="px-3 py-2 text-right whitespace-nowrap">
-                                Plockat
-                              </th>
-                              <th className="px-3 py-2 text-right whitespace-nowrap">
-                                Retur
-                              </th>
-                              <th className="px-3 py-2 text-right whitespace-nowrap">
-                                Ledigt
-                              </th>
-                              <th className="px-3 py-2 text-right whitespace-nowrap">
-                                Vikt
-                              </th>
-                              <th className="px-4 py-2 text-right whitespace-nowrap">
-                                Summa
-                              </th>
-                              {canEditLines && <th className="w-8 px-2 py-2" />}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E8EBE8]">
-                            {detail.items.map((item) => {
-                              const shortage =
-                                canEditLines &&
-                                item.requestedQuantity > item.availableQuantity
-                              const isEditing = editingItemId === item.id
-
-                              return (
-                                <tr
-                                  key={item.id}
-                                  className={
-                                    shortage
-                                      ? 'bg-[#FEF2F2]/60'
-                                      : 'hover:bg-[#F7F8F7]'
-                                  }
-                                >
-                                  <td className="px-4 py-2.5 align-top whitespace-nowrap">
-                                    <ShelfBadge
-                                      location={item.shelfLocationSnapshot}
-                                    />
-                                  </td>
-                                  <td className="px-4 py-2.5 align-top">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <CodeBadge>{item.articleSku}</CodeBadge>
-                                      <span className="font-medium text-[#111827]">
-                                        {item.articleName}
-                                      </span>
-                                    </div>
-                                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280]">
-                                      {item.dimensionMm && (
-                                        <span className="font-mono text-[#374151]">
-                                          {item.dimensionMm}
-                                        </span>
-                                      )}
-                                      <span>
-                                        {
-                                          ARTICLE_ENV_CLASS_LABELS[
-                                            item.environmentClass
-                                          ]
-                                        }
-                                      </span>
-                                      <span>{item.ecoCertification}</span>
-                                      {item.requiresSafetyDataSheet && (
-                                        <span className="font-mono text-[#374151]">
-                                          {formatSafetyDataSheetCode(
-                                            item.safetyDataSheetCode,
-                                          )}
-                                        </span>
-                                      )}
-                                      {item.requiresPpe && (
-                                        <span className="font-medium text-[#B45309]">
-                                          PPE krävs
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
-                                    {isEditing ? (
-                                      <div className="inline-flex items-center gap-1">
-                                        <input
-                                          type="number"
-                                          min="0.1"
-                                          step="any"
-                                          value={editingQty}
-                                          onChange={(e) =>
-                                            setEditingQty(e.target.value)
-                                          }
-                                          className="w-16 rounded-[4px] border border-[#134E4A] px-1.5 py-0.5 text-right text-xs font-medium"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            void handleUpdateItemQty(item.id)
-                                          }
-                                          className="rounded-[4px] bg-[#134E4A] px-1.5 py-0.5 text-[10px] font-medium text-white"
-                                        >
-                                          OK
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        disabled={!canEditLines}
-                                        onClick={() => {
-                                          setEditingItemId(item.id)
-                                          setEditingQty(
-                                            String(item.requestedQuantity),
-                                          )
-                                        }}
-                                        title={
-                                          canEditLines
-                                            ? 'Klicka för att ändra antal'
-                                            : undefined
-                                        }
-                                        className={`font-medium text-[#111827] ${
-                                          canEditLines
-                                            ? 'rounded px-1.5 py-0.5 hover:bg-[#ECEEEB]'
-                                            : ''
-                                        }`}
-                                      >
-                                        {formatNumber(item.requestedQuantity)}{' '}
-                                        {item.unit}
-                                      </button>
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
-                                    {formatNumber(item.pickedQuantity)}{' '}
-                                    {item.unit}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
-                                    {item.returnedQuantity > 0 ? (
-                                      <span className="font-medium text-[#134E4A]">
-                                        {formatNumber(item.returnedQuantity)}{' '}
-                                        {item.unit}
-                                      </span>
-                                    ) : (
-                                      <span className="text-[#9CA3AF]">0</span>
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
-                                    <span
-                                      className={`font-medium ${
-                                        shortage
-                                          ? 'text-[#B91C1C]'
-                                          : 'text-[#374151]'
-                                      }`}
-                                    >
-                                      {formatNumber(item.availableQuantity)}{' '}
-                                      {item.unit}
-                                    </span>
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
-                                    {formatWeight(item.lineWeightKg)}
-                                  </td>
-                                  <td className="px-4 py-2.5 text-right align-top font-medium whitespace-nowrap text-[#111827] tabular-nums">
-                                    {formatSek(item.lineCostSek)}
-                                  </td>
-                                  {canEditLines && (
-                                    <td className="px-2 py-2.5 text-right align-top">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          void handleDeleteItem(
-                                            item.id,
-                                            item.articleName,
-                                          )
-                                        }
-                                        title="Ta bort rad"
-                                        className="rounded p-1 text-[#9CA3AF] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                      </button>
-                                    </td>
-                                  )}
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
                 </>
               )}
 
@@ -1307,36 +1271,32 @@ export function PicklistsAiView({
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                   {detail.transports.length > 0 && (
                     <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                      <div className="border-b border-[#D9DDD9] px-4 py-2.5">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-2.5">
                         <h3 className="text-xs font-semibold text-[#111827]">
-                          Kopplade transporter ({detail.transports.length})
+                          Transporter ({detail.transports.length})
                         </h3>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate({ page: 'transports' })}
+                          className={`inline-flex items-center gap-1 rounded text-xs font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                        >
+                          Visa transporter
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
                       </div>
-                      <div className="divide-y divide-[#E8EBE8]">
+                      <ul className="divide-y divide-[#E8EBE8]">
                         {detail.transports.map((tr) => (
-                          <div
-                            key={tr.id}
-                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <CodeBadge>{tr.transportNumber}</CodeBadge>
-                                <TransportStatusBadge status={tr.status} />
-                              </div>
-                              <p className="mt-1 truncate text-[11px] text-[#6B7280]">
-                                {tr.vehicleName} · {tr.driverName}
-                              </p>
+                          <li key={tr.id} className="px-4 py-2.5 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-[#374151]">{tr.transportNumber}</span>
+                              <TransportStatusBadge status={tr.status} />
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => onNavigate({ page: 'transports' })}
-                              className="shrink-0 font-medium text-[#134E4A] hover:underline"
-                            >
-                              Öppna
-                            </button>
-                          </div>
+                            <p className="mt-1 truncate text-[11.5px] text-[#4B5563]">
+                              {tr.vehicleName} · {tr.driverName} · {formatDate(tr.plannedDate)}
+                            </p>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </section>
                   )}
 
@@ -1344,40 +1304,36 @@ export function PicklistsAiView({
                     <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
                       <div className="border-b border-[#D9DDD9] px-4 py-2.5">
                         <h3 className="text-xs font-semibold text-[#111827]">
-                          Lagertransaktioner ({detail.movements.length})
+                          Lagerhändelser ({detail.movements.length})
                         </h3>
+                        <p className="text-[11px] text-[#4B5563]">
+                          Reservation vid godkännande, uttag vid utskick, retur vid återlämning.
+                        </p>
                       </div>
-                      <div className="max-h-56 divide-y divide-[#E8EBE8] overflow-y-auto">
+                      <ul className="max-h-56 divide-y divide-[#E8EBE8] overflow-y-auto">
                         {detail.movements.map((mv) => (
-                          <div
+                          <li
                             key={mv.id}
                             className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <StockMovementBadge type={mv.movementType} />
-                                <span className="truncate font-mono text-[11px] text-[#374151]">
-                                  {mv.articleSku}
+                                <span className="truncate text-[11.5px] text-[#111827]">
+                                  {mv.articleName}
                                 </span>
                               </div>
-                              <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">
-                                {mv.performedBy} ·{' '}
-                                {formatShortDateTime(mv.createdAt)}
+                              <p className="mt-0.5 truncate text-[11px] text-[#4B5563]">
+                                {mv.performedBy} · {formatShortDateTime(mv.createdAt)}
                               </p>
                             </div>
-                            <span
-                              className={`shrink-0 font-mono font-semibold whitespace-nowrap tabular-nums ${
-                                mv.quantityDelta >= 0
-                                  ? 'text-[#134E4A]'
-                                  : 'text-[#111827]'
-                              }`}
-                            >
+                            <span className="shrink-0 font-mono font-semibold whitespace-nowrap text-[#111827] tabular-nums">
                               {mv.quantityDelta > 0 ? '+' : ''}
                               {formatNumber(mv.quantityDelta)} {mv.unit}
                             </span>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </section>
                   )}
                 </div>
@@ -1387,97 +1343,167 @@ export function PicklistsAiView({
         </div>
       </div>
 
-      <CreatePicklistModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        projects={projects}
-        articles={articles}
-        operatorName={operatorName}
-        onCreated={(created) => {
-          setSelectedId(created.id)
-          void refreshAfterMutation(created)
-        }}
-      />
-
-      {detail && (
-        <ReturnMaterialsModal
-          open={showReturnModal}
-          onClose={() => setShowReturnModal(false)}
-          picklist={detail}
+      {/* -------------------------------------------------------------------- */}
+      {/* Dialogs                                                              */}
+      {/* -------------------------------------------------------------------- */}
+      {showCreate && (
+        <CreatePicklistModal
+          onClose={() => setShowCreate(false)}
+          projects={projects}
+          articles={articles}
           operatorName={operatorName}
-          onReturned={(res) => {
-            void refreshAfterMutation(res.picklist)
+          initialProjectId={createProjectId}
+          onCreated={(created) => {
+            setSelectedId(created.id)
+            setFilter('all')
+            onSelectedPicklistChange?.(created.id)
+            storeDetail(created)
           }}
         />
       )}
 
-      <Modal
-        open={showOverrideModal}
-        onClose={() => setShowOverrideModal(false)}
-        title="Öppna kritiska avvikelser"
-        subtitle="Standardrutin är att åtgärda kritiska fynd före godkännande"
-        size="md"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setShowOverrideModal(false)}
-              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
-            >
-              Gå tillbaka &amp; åtgärda
-            </button>
-            <button
-              type="button"
-              disabled={!overrideNote.trim() || updatingStatus}
-              onClick={async () => {
-                setShowOverrideModal(false)
-                await handleTransitionStatus('Godkänd', {
-                  override: true,
-                  note: overrideNote.trim(),
-                })
-              }}
-              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-40"
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Godkänn ändå (loggas i KMA)
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] p-3 text-[#7F1D1D]">
-            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
-            <p className="text-xs leading-relaxed">
-              Det finns{' '}
-              <strong>
-                {pluralizeSv(
-                  openCriticalFindingsCount,
-                  'öppet kritiskt fynd',
-                  'öppna kritiska fynd',
-                )}
-              </strong>{' '}
-              på denna plocklista. Åtgärda via granskningspanelen eller ange en
-              motivering för avsteg nedan.
-            </p>
-          </div>
+      {showReturn && detail && (
+        <ReturnMaterialsModal
+          onClose={() => setShowReturn(false)}
+          picklist={detail}
+          operatorName={operatorName}
+          onReturned={(res) => storeDetail(res.picklist, { stockChanged: true })}
+        />
+      )}
 
-          <div>
-            <label className="block text-xs font-medium text-[#374151]">
-              Obligatorisk motivering vid avsteg *
-            </label>
-            <textarea
-              rows={3}
-              value={overrideNote}
-              onChange={(e) => setOverrideNote(e.target.value)}
-              placeholder="Ange varför plocklistan godkänns trots kritiska varningar…"
-              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
-            />
-            <p className="mt-1 text-[11px] text-[#6B7280]">
-              Avsteget loggas på {operatorName} i projektets KMA-revisionsspår.
+      {detail && (
+        <>
+          <ConfirmActionModal
+            open={dialog === 'approveUnreviewed'}
+            title="Godkänna utan kontroll?"
+            subtitle={`${detail.picklistNumber} · ${detail.title}`}
+            confirmLabel="Godkänn ändå"
+            cancelLabel="Avbryt"
+            busy={statusBusy === 'Godkänd'}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void confirmApproveUnreviewed()}
+          >
+            <p>
+              {detail.lastAiReviewedAt
+                ? 'Listan har ändrats sedan den senast kontrollerades.'
+                : 'Listan har inte kontrollerats.'}{' '}
+              Kontrollen tar några sekunder och hittar t.ex. saknade tillbehör,
+              fel dimensioner, material som inte klarar miljön och saknad
+              skyddsutrustning.
             </p>
-          </div>
-        </div>
-      </Modal>
+            <p>
+              Om du godkänner nu reserveras materialet direkt i lagret och
+              raderna låses.
+            </p>
+            <button
+              type="button"
+              className={`${btnSecondary} w-full sm:w-auto`}
+              disabled={runningReview || statusBusy !== null}
+              onClick={() => {
+                setDialog(null)
+                void handleRunReview()
+              }}
+            >
+              <ScanSearch className="h-3.5 w-3.5" />
+              Kontrollera listan först (rekommenderas)
+            </button>
+          </ConfirmActionModal>
+
+          <ConfirmActionModal
+            open={dialog === 'override'}
+            title="Godkänna trots kritiska problem?"
+            subtitle={`${detail.picklistNumber} · ${pluralizeSv(openCriticalFindings.length, 'kritiskt problem', 'kritiska problem')}`}
+            confirmLabel="Godkänn ändå"
+            cancelLabel="Gå tillbaka och åtgärda"
+            tone="danger"
+            busy={statusBusy === 'Godkänd'}
+            confirmDisabled={!overrideNote.trim()}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void confirmOverride()}
+          >
+            <div className="flex items-start gap-2.5 rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] p-3 text-[#7F1D1D]">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
+              <div>
+                <p>Normalt ska kritiska problem åtgärdas eller avvisas med motivering först:</p>
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                  {openCriticalFindings.map((f) => (
+                    <li key={f.id}>{f.title}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="override-note" className="block font-medium text-[#111827]">
+                Varför godkänns listan ändå? *
+              </label>
+              <textarea
+                id="override-note"
+                rows={3}
+                value={overrideNote}
+                onChange={(e) => setOverrideNote(e.target.value)}
+                placeholder="t.ex. Skruv finns redan på arbetsplatsen enligt platschef"
+                className={`mt-1 w-full px-3 py-2 ${inputBase}`}
+              />
+              <p className="mt-1 text-[11px] text-[#4B5563]">
+                Motiveringen sparas med godkännandet, i ditt namn ({operatorName}).
+              </p>
+            </div>
+          </ConfirmActionModal>
+
+          <ConfirmActionModal
+            open={dialog === 'dispatch'}
+            title={`Skicka ${detail.picklistNumber}?`}
+            subtitle={detail.title}
+            confirmLabel="Skicka och dra från lager"
+            busy={statusBusy === 'Skickad'}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void confirmDispatch()}
+          >
+            <p>När listan skickas:</p>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>
+                dras det plockade materialet ({pluralizeSv(detail.items.length, 'rad', 'rader')},{' '}
+                {formatWeight(detail.totalWeightKg)}) från lagersaldot,
+              </li>
+              <li>
+                bokförs <strong>{formatSek(dispatchCost)}</strong> som kostnad på{' '}
+                {detail.project.code} och skickas till Fortnox,
+              </li>
+              <li>får KMA-plattformen information om säkerhetsdatablad och miljöklassning.</li>
+            </ul>
+            <p className="font-medium text-[#111827]">
+              Steget kan inte ångras. Överblivet material registreras senare som retur.
+            </p>
+            {detail.transports.length === 0 && (
+              <p className="flex items-start gap-1.5 text-[#4B5563]">
+                <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Ingen transport är bokad för listan. Avbryt och välj ”Boka transport” om
+                materialet ska köras ut.
+              </p>
+            )}
+          </ConfirmActionModal>
+
+          <ConfirmActionModal
+            open={dialog === 'deliver'}
+            title="Bekräfta leverans"
+            subtitle={`${detail.picklistNumber} · ${detail.project.siteAddress}`}
+            confirmLabel="Materialet är levererat"
+            busy={statusBusy === 'Levererad'}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void confirmDeliver()}
+          >
+            <p>
+              Bekräfta att materialet har kommit fram till {detail.project.siteAddress}.
+              Listan markeras som levererad och kan inte ändras efteråt, men överblivet
+              material kan fortfarande returneras.
+            </p>
+          </ConfirmActionModal>
+        </>
+      )}
+
+      <span className="sr-only" aria-live="polite">
+        {statusBusy ? 'Uppdaterar plocklistan…' : ''}
+      </span>
     </div>
   )
 }
