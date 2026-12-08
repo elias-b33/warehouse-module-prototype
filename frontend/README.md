@@ -33,6 +33,8 @@ npm run lint       # oxlint
 | `src/lib/router.ts` | Hash-routing: `#/plocklistor/1`, `#/projekt/2`, `#/lager?lagt-saldo` |
 | `src/lib/format.ts` | Svensk formatering av belopp, datum och statusar |
 | `src/lib/glossary.ts` | Klarspråksförklaringar av facktermer (SDB, PPE, BASTA, netto …) som visas via `InfoTip` |
+| `src/lib/tones.ts` | Statusfärger för alla statusmärken (en plats att ändra) |
+| `src/index.css` | Designtokens (`@theme`), typsnitt, fokusmarkering, utskrift |
 
 ## UX-principer
 
@@ -42,3 +44,16 @@ npm run lint       # oxlint
 - **Bekräfta det som inte går att ångra** med `ConfirmDialog`.
 - **Tillgänglighet:** riktiga `<button>`, `aria-label` på ikonknappar, synlig fokusmarkering, dialoger fångar och återställer fokus, färg är aldrig enda signalen.
 - **Mobil:** inga sidor får scrolla i sidled vid 390 px bredd; breda tabeller scrollar inuti sitt kort (kom ihåg `relative` på scrollbehållaren).
+
+## Formspråk: "Byggritning"
+
+Gränssnittet ska kännas som en ritning eller en följesedel, inte som en generisk SaaS-mall.
+
+- **Ytor:** vita ark (`bg-paper`) på betonggrå bakgrund (`bg-canvas`). Ramar är tunna linjer (`border-line`); svart linje (`border-ink`) markerar rubrikrader, tabellhuvuden och nyckeltalsremsan.
+- **Färgroller:** svart (`bg-brand`) = primär åtgärd, en per sammanhang. Signalgult (`bg-marker`, `bg-marker-soft`) = *vald / aktuell* (aktiv menypost, valt filter, aktuellt steg, markerad rad) och inget annat. Rött, bärnsten, grönt och blått används bara för status (stopp, uppmärksamhet, klart, pågår).
+- **Statusmärken** ser ut som stämplar: tunn ram i statusfärgen. Bara tillstånd som stoppar arbetet är fyllda (`TONE.stop`).
+- **Typsnitt:** Schibsted Grotesk, självhostad via `@fontsource-variable` — inga anrop till Google Fonts (GDPR). Id-nummer (`font-mono`) sätts i samma typsnitt; riktig kod (`<pre>`, `<code>`) får ett monospace-typsnitt. Siffror är proportionella: typsnittets tabellsiffror gör även `,` och `.` lika breda som en siffra.
+- **Form:** 2 px hörn (`rounded-xs`) överallt utom runda statusprickar. Inga mjuka skuggor på ark; skugga bara på sådant som ligger ovanpå (dialoger, menyer, toasts).
+- **Text:** minst 12 px (`text-xs`). Inga versala, spärrade småetiketter — skriv etiketter med vanlig versal i början.
+- **Använd tokens, inte hex.** `grep -rE "\[#[0-9A-Fa-f]{6}\]" src` ska inte ge några träffar.
+

@@ -299,7 +299,7 @@ export function Sidebar({
       </aside>
 
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 m-0 flex lg:hidden">
           <div
             className="fixed inset-0 bg-ink/35"
             onClick={onCloseMobile}

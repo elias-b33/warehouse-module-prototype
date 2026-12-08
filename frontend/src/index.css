@@ -100,11 +100,31 @@
     font-family: var(--font-code);
   }
 
-  /* Headings and figures: slightly tighter, like lettering on a drawing */
+  /* Headings: slightly tighter, like lettering on a drawing */
   h1,
   h2,
   h3 {
     letter-spacing: -0.01em;
+  }
+
+  /* Browsers give fieldsets min-inline-size: min-content, so a long <select> option
+     can push a form wider than its dialog. */
+  fieldset {
+    min-inline-size: 0;
+  }
+
+  /*
+    Visible keyboard focus everywhere (mouse clicks stay clean via :focus-visible).
+    Lives in the base layer so a component's own focus utilities can refine it.
+  */
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--color-marker);
+  }
+
+  :where(input, select, textarea):focus-visible {
+    outline-offset: 0;
   }
 }
 
@@ -112,17 +132,6 @@
 pre.font-mono,
 code.font-mono {
   font-family: var(--font-code);
-}
-
-/* Visible keyboard focus everywhere (mouse clicks stay clean via :focus-visible) */
-:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--color-marker);
-}
-
-:where(input, select, textarea):focus-visible {
-  outline-offset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

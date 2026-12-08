@@ -35,7 +35,7 @@ export function Drawer({
 
   return (
     <div
-      className="no-print fixed inset-0 z-40 flex justify-end bg-ink/35"
+      className="no-print fixed inset-0 z-40 m-0 flex justify-end bg-ink/35"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}

@@ -295,7 +295,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-ink/40 px-4 pt-[11vh]"
+      className="no-print fixed inset-0 z-50 m-0 flex items-start justify-center bg-ink/40 px-4 pt-[11vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -321,7 +321,7 @@ export function CommandPalette({
               setActiveIndex(0)
             }}
             placeholder="Sök projekt, plocklista, artikel, hyllplats…"
-            className="w-full bg-transparent text-sm text-ink placeholder:text-ink-5 focus:outline-none"
+            className="w-full bg-transparent text-sm text-ink placeholder:text-ink-4 focus:outline-none focus-visible:shadow-none"
           />
           <button
             type="button"
