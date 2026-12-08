@@ -714,6 +714,10 @@ export interface ProjectEconomyDetailDto {
   isOverBudget: boolean
   picklistCount: number
   lastFortnoxSyncAt: string | null
+  /** Last successful "ProjectEconomySync" (cost summary) sent to Fortnox. */
+  lastProjectSummarySyncAt?: string | null
+  /** True when current figures differ from what was last sent to Fortnox. */
+  hasUnsyncedChanges?: boolean
 }
 
 export interface CategoryCostDto {

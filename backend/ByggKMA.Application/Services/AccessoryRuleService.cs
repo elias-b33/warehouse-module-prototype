@@ -2,6 +2,7 @@ using ByggKMA.Application.Common.Exceptions;
 using ByggKMA.Application.DTOs;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Domain.Entities;
+using ByggKMA.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace ByggKMA.Application.Services;
@@ -57,6 +58,25 @@ public class AccessoryRuleService : IAccessoryRuleService
         if (request.QuantityRatio < 0m || request.MinQuantity < 0m)
         {
             throw new BusinessRuleException("Kvot och minsta kvantitet måste vara 0 eller större.");
+        }
+
+        if (request.QuantityRatio == 0m && request.MinQuantity == 0m
+            && request.RuleType != AccessoryRuleType.Inkompatibel)
+        {
+            throw new BusinessRuleException("Ange antingen en kvot eller ett minsta antal större än 0 — annars föreslår regeln aldrig något.");
+        }
+
+        var duplicate = await _db.AccessoryRules
+            .AsNoTracking()
+            .AnyAsync(r => r.IsActive &&
+                           r.SourceArticleId == request.SourceArticleId &&
+                           r.RequiredArticleId == request.RequiredArticleId &&
+                           r.RuleType == request.RuleType,
+                cancellationToken);
+
+        if (duplicate)
+        {
+            throw new ConflictException("Det finns redan en aktiv regel av samma typ för dessa två artiklar. Ta bort den gamla regeln först om du vill ändra den.");
         }
 
         var sourceArticle = await _db.Articles
