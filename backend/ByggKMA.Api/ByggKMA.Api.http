@@ -1,0 +1,6 @@
+@ByggKMA.Api_HostAddress = http://localhost:5082
+
+GET {{ByggKMA.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
