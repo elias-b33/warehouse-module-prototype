@@ -1,32 +1,44 @@
-# React + TypeScript + Vite
+# ByggKMA — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite + Tailwind CSS v4. Se [`../README.md`](../README.md) för hela systemet och snabbstart.
 
-Currently, two official plugins are available:
+## Kom igång
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev        # http://localhost:5173 — proxar /api och /health till backend
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Kör backend på en annan port? Peka om proxyn:
+
+```bash
+BYGGKMA_API_URL=http://localhost:5056 npm run dev -- --port 5174
+```
+
+## Kontroller
+
+```bash
+npm run build      # typkontroll (tsc -b) + produktionsbygge
+npm run lint       # oxlint
+```
+
+## Struktur
+
+| Mapp | Innehåll |
+|---|---|
+| `src/pages/` | En vy per sida i menyn (Översikt, Projekt & KMA, Plocklistor, Lager, Transporter, Ekonomi, Integrationer) |
+| `src/components/ui/` | Delade byggstenar: `Modal`, `Drawer`, `ConfirmDialog`, `InfoTip`, `StatusBadge`, `ToastProvider`, tillstånds-block |
+| `src/components/layout/` | Sidomeny och toppfält |
+| `src/lib/api.ts` | Typad API-klient (speglar `docs/API_CONTRACT.md`) |
+| `src/lib/router.ts` | Hash-routing: `#/plocklistor/1`, `#/projekt/2`, `#/lager?lagt-saldo` |
+| `src/lib/format.ts` | Svensk formatering av belopp, datum och statusar |
+| `src/lib/glossary.ts` | Klarspråksförklaringar av facktermer (SDB, PPE, BASTA, netto …) som visas via `InfoTip` |
+
+## UX-principer
+
+- **Klarspråk på svenska.** Knappar är verb som säger vad som händer. Facktermer förklaras med `InfoTip`.
+- **En primär knapp per sammanhang** — nästa steg i flödet. Övriga åtgärder är sekundära.
+- **En status per objekt** med en kort förklaring av vad som händer härnäst (statusmärkena har tooltip).
+- **Bekräfta det som inte går att ångra** med `ConfirmDialog`.
+- **Tillgänglighet:** riktiga `<button>`, `aria-label` på ikonknappar, synlig fokusmarkering, dialoger fångar och återställer fokus, färg är aldrig enda signalen.
+- **Mobil:** inga sidor får scrolla i sidled vid 390 px bredd; breda tabeller scrollar inuti sitt kort (kom ihåg `relative` på scrollbehållaren).
