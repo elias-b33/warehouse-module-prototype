@@ -1,57 +1,20 @@
-import { Menu, Plus, RefreshCw } from 'lucide-react'
+import { Menu, Plus, RefreshCw, Search } from 'lucide-react'
 import type { AppPage } from '../../types/navigation'
 
-const PAGE_META: Record<
-  AppPage,
-  { section: string; title: string; subtitle: string }
-> = {
-  dashboard: {
-    section: 'Plattform',
-    title: 'Översikt',
-    subtitle:
-      'Samlad driftbild över KMA-projekt, AI-granskning, lagersaldo och logistik',
-  },
-  projects: {
-    section: 'Plattform',
-    title: 'KMA & Projekt',
-    subtitle:
-      'Kvalitet, miljö och arbetsmiljö direkt kopplat till projektens materialförsörjning',
-  },
-  picklists: {
-    section: 'Lager & Logistik',
-    title: 'Plocklistor & AI-granskning',
-    subtitle:
-      'Hybrid AI-kontroll av tillbehör, dimensioner, miljöklassning, KMA och lagerplock',
-  },
-  inventory: {
-    section: 'Lager & Logistik',
-    title: 'Lager & Artiklar',
-    subtitle:
-      'Artikelregister, hyllplatser, AI-tillbehörsregler och spårbar lagerbokföring',
-  },
-  transports: {
-    section: 'Lager & Logistik',
-    title: 'Transporter & Följesedlar',
-    subtitle:
-      'Transportbokning, maxlastkontroll, följesedel och digital leveranskvittens',
-  },
-  economy: {
-    section: 'Affär & System',
-    title: 'Ekonomi & Projektbudget',
-    subtitle:
-      'Budgetuppföljning, reservationer, returkreditering, CSV-export och Fortnox-synk',
-  },
-  integrations: {
-    section: 'Affär & System',
-    title: 'Integrationer & Outbox',
-    subtitle:
-      'Driftstatus för Fortnox, KMA-plattform, Transport-API och Hybrid AI-motor',
-  },
+const PAGE_META: Record<AppPage, { section: string; title: string }> = {
+  dashboard: { section: 'Plattform', title: 'Översikt' },
+  projects: { section: 'Plattform', title: 'KMA & Projekt' },
+  picklists: { section: 'Lager & Logistik', title: 'Plocklistor & AI' },
+  inventory: { section: 'Lager & Logistik', title: 'Lager & Artiklar' },
+  transports: { section: 'Lager & Logistik', title: 'Transporter' },
+  economy: { section: 'Affär & System', title: 'Ekonomi' },
+  integrations: { section: 'Affär & System', title: 'Integrationer' },
 }
 
 interface TopBarProps {
   activePage: AppPage
   onOpenMobileMenu: () => void
+  onOpenCommandPalette: () => void
   onQuickCreatePicklist: () => void
   onRefresh: () => void
   refreshing?: boolean
@@ -60,6 +23,7 @@ interface TopBarProps {
 export function TopBar({
   activePage,
   onOpenMobileMenu,
+  onOpenCommandPalette,
   onQuickCreatePicklist,
   onRefresh,
   refreshing = false,
@@ -67,53 +31,66 @@ export function TopBar({
   const meta = PAGE_META[activePage]
 
   return (
-    <header className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={onOpenMobileMenu}
-            aria-label="Öppna navigering"
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <span>{meta.section}</span>
-              <span className="text-slate-300">/</span>
-              <span className="text-slate-800">{meta.title}</span>
-            </div>
-            <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
-              {meta.title}
-            </h1>
-            <p className="hidden truncate text-xs text-slate-500 sm:block">
-              {meta.subtitle}
-            </p>
-          </div>
+    <header className="no-print sticky top-0 z-20 flex h-12 items-center justify-between gap-4 border-b border-[#D9DDD9] bg-white px-5 lg:px-7">
+      {/* Left: Breadcrumb & View Title */}
+      <div className="flex min-w-0 items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Öppna navigering"
+          className="rounded-[5px] border border-[#CFD5D2] p-1.5 text-[#4B5563] hover:bg-[#F3F4F2] lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+        </button>
+        <div className="flex min-w-0 items-center gap-2 text-[13px]">
+          <span className="hidden text-[#6B7280] sm:inline">
+            {meta.section}
+          </span>
+          <span className="hidden text-[#CFD5D2] sm:inline">/</span>
+          <h1 className="truncate font-semibold text-[#111827]">{meta.title}</h1>
         </div>
+      </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onRefresh}
-            title="Uppdatera data"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-amber-600' : 'text-slate-500'}`}
-            />
-            <span className="hidden sm:inline">Uppdatera</span>
-          </button>
-          <button
-            type="button"
-            onClick={onQuickCreatePicklist}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-amber-700"
-          >
-            <Plus className="h-4 w-4" />
-            Ny plocklista
-          </button>
-        </div>
+      {/* Right: Understated Search Input + Refresh + Forest Petrol CTA */}
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="hidden h-8 w-64 items-center justify-start gap-2 rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-2.5 text-xs text-[#6B7280] transition-colors hover:border-[#BFC7C3] hover:bg-white md:inline-flex"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+          <span className="truncate">Sök projekt, plocklista, artikel...</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          aria-label="Sök"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CFD5D2] bg-white text-[#4B5563] hover:bg-[#F3F4F2] md:hidden"
+        >
+          <Search className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          title="Uppdatera data"
+          aria-label="Uppdatera data"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#CFD5D2] bg-white text-[#4B5563] transition-colors hover:bg-[#F3F4F2] hover:text-[#111827]"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#134E4A]' : ''}`}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={onQuickCreatePicklist}
+          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white transition-colors hover:bg-[#0F3F3C]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Ny plocklista
+        </button>
       </div>
     </header>
   )

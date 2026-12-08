@@ -789,3 +789,45 @@ export interface SimulateIntegrationFailureRequest {
   referenceId?: string
   errorMessage?: string
 }
+
+export interface AiPresetDto {
+  id: string
+  label: string
+  providerName: string
+  defaultBaseUrl: string
+  defaultModel: string
+  recommendedModels: string[]
+  requiresApiKey: boolean
+  dataResidency: string
+  complianceNote: string
+}
+
+export interface AiConfigResponseDto {
+  presetId: string
+  providerName: string
+  baseUrl: string
+  model: string
+  hasApiKey: boolean
+  requiresApiKey: boolean
+  dataResidency: string
+  timeoutSeconds: number
+  isLiveLlmEnabled: boolean
+  presets: AiPresetDto[]
+}
+
+export interface UpdateAiConfigRequest {
+  presetId: string
+  providerName?: string | null
+  baseUrl?: string | null
+  model?: string | null
+  apiKey?: string | null
+  clearApiKey?: boolean
+  timeoutSeconds?: number | null
+}
+
+export interface AiConnectionTestResultDto {
+  success: boolean
+  message: string
+  latencyMs: number
+  discoveredModels: string[]
+}

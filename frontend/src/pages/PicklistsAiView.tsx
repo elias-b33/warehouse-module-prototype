@@ -1,13 +1,9 @@
 import {
   AlertOctagon,
-  AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
   ClipboardList,
-  FileText,
-  HardHat,
-  History,
   MapPin,
   PackageCheck,
   Plus,
@@ -25,11 +21,7 @@ import { CreatePicklistModal } from '../components/picklists/CreatePicklistModal
 import { ReturnMaterialsModal } from '../components/picklists/ReturnMaterialsModal'
 import { WarehousePickMode } from '../components/picklists/WarehousePickMode'
 import { Modal } from '../components/ui/Modal'
-import {
-  EmptyState,
-  ErrorBanner,
-  PageSkeleton,
-} from '../components/ui/StateBlocks'
+import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
 import {
   AiReviewStatusBadge,
   CodeBadge,
@@ -45,19 +37,21 @@ import {
   ARTICLE_ENV_CLASS_LABELS,
   ENVIRONMENT_TYPE_LABELS,
   PICKLIST_STATUS_LABELS,
+  PICKLIST_STEPPER_SHORT_LABELS,
   PICKLIST_WORKFLOW_STEPS,
   formatDate,
-  formatDateTime,
   formatNumber,
+  formatSafetyDataSheetCode,
   formatSek,
+  formatShortDateTime,
   formatWeight,
   getErrorMessage,
+  pluralizeSv,
 } from '../lib/format'
 import type {
   AiEngineMetadataDto,
   AiForceMode,
   AiReviewFindingDto,
-  AiReviewStatus,
   AiReviewSummaryDto,
   ArticleDto,
   PicklistDetailDto,
@@ -66,6 +60,8 @@ import type {
   ProjectListItemDto,
 } from '../types/api'
 import type { NavigationIntent } from '../types/navigation'
+
+type QuickTab = 'all' | 'attention' | 'picking' | 'delivered'
 
 interface PicklistsAiViewProps {
   initialPicklistId?: number
@@ -96,18 +92,15 @@ export function PicklistsAiView({
   )
   const [detail, setDetail] = useState<PicklistDetailDto | null>(null)
 
-  // Filters
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<PicklistStatus | ''>('')
-  const [aiFilter, setAiFilter] = useState<AiReviewStatus | ''>('')
+  const [quickTab, setQuickTab] = useState<QuickTab>('all')
 
-  // Loading & errors
   const [loadingList, setLoadingList] = useState(true)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // AI review state
   const [runningReview, setRunningReview] = useState(false)
+  const [applyingBatch, setApplyingBatch] = useState(false)
   const [lastEngineMeta, setLastEngineMeta] =
     useState<AiEngineMetadataDto | null>(null)
   const [lastAiSummary, setLastAiSummary] =
@@ -116,24 +109,24 @@ export function PicklistsAiView({
     null,
   )
 
-  // Workflow & Warehouse mode state
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [warehouseMode, setWarehouseMode] = useState(false)
   const [savingPickProgress, setSavingPickProgress] = useState(false)
 
-  // Modals
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showReturnModal, setShowReturnModal] = useState(false)
   const [showOverrideModal, setShowOverrideModal] = useState(false)
   const [overrideNote, setOverrideNote] = useState('')
 
-  // Searchable Add Article Bar state
   const [articleSearch, setArticleSearch] = useState('')
   const [articleDropdownOpen, setArticleDropdownOpen] = useState(false)
   const [chosenArticle, setChosenArticle] = useState<ArticleDto | null>(null)
   const [addQty, setAddQty] = useState('1')
   const [addingItem, setAddingItem] = useState(false)
   const articlePickerRef = useRef<HTMLDivElement | null>(null)
+
+  const [editingItemId, setEditingItemId] = useState<number | null>(null)
+  const [editingQty, setEditingQty] = useState('')
 
   useEffect(() => {
     if (!articleDropdownOpen) return
@@ -156,10 +149,6 @@ export function PicklistsAiView({
     }
   }, [articleDropdownOpen])
 
-  // Inline item qty editing
-  const [editingItemId, setEditingItemId] = useState<number | null>(null)
-  const [editingQty, setEditingQty] = useState('')
-
   useEffect(() => {
     if (initialPicklistId) {
       setSelectedId(initialPicklistId)
@@ -179,8 +168,6 @@ export function PicklistsAiView({
     try {
       const [list, projList, artList] = await Promise.all([
         api.getPicklists({
-          status: statusFilter || undefined,
-          aiReviewStatus: aiFilter || undefined,
           search: search.trim() || undefined,
         }),
         api.getProjects(),
@@ -198,7 +185,7 @@ export function PicklistsAiView({
     } finally {
       setLoadingList(false)
     }
-  }, [statusFilter, aiFilter, search])
+  }, [search])
 
   const loadDetail = useCallback(
     async (id: number) => {
@@ -206,9 +193,7 @@ export function PicklistsAiView({
       try {
         const result = await api.getPicklist(id)
         setDetail(result)
-        setWarehouseMode(
-          result.status === 'UnderPlock',
-        )
+        setWarehouseMode(result.status === 'UnderPlock')
       } catch (err) {
         toast.error('Kunde inte hämta plocklista', getErrorMessage(err))
       } finally {
@@ -241,6 +226,29 @@ export function PicklistsAiView({
     await loadListAndRefs()
     onDataMutated()
   }
+
+  const filteredPicklists = useMemo(() => {
+    return picklists.filter((pl) => {
+      if (quickTab === 'attention') {
+        return (
+          pl.openFindingsCount > 0 ||
+          pl.status === 'Utkast' ||
+          pl.status === 'AiGranskad'
+        )
+      }
+      if (quickTab === 'picking') {
+        return (
+          pl.status === 'Godkänd' ||
+          pl.status === 'UnderPlock' ||
+          pl.status === 'Packad'
+        )
+      }
+      if (quickTab === 'delivered') {
+        return pl.status === 'Skickad' || pl.status === 'Levererad'
+      }
+      return true
+    })
+  }, [picklists, quickTab])
 
   const activeArticles = useMemo(
     () => articles.filter((a) => a.isActive),
@@ -282,7 +290,6 @@ export function PicklistsAiView({
     detail !== null &&
     (detail.status === 'Skickad' || detail.status === 'Levererad')
 
-  // Handlers
   const handleRunAiReview = async (forceMode: AiForceMode) => {
     if (!detail) return
     setRunningReview(true)
@@ -295,13 +302,13 @@ export function PicklistsAiView({
       setLastAiSummary(result.summary)
       if (result.summary.totalFindings === 0) {
         toast.success(
-          'AI-granskning klar — inga avvikelser hittade',
+          'AI-granskning klar — inga avvikelser',
           `${result.engineMetadata.mode} kontrollerade ${result.engineMetadata.rulesEvaluated} regler på ${result.engineMetadata.executionTimeMs} ms.`,
         )
       } else {
         toast.warning(
-          `AI-granskning klar — ${result.summary.totalFindings} avvikelser hittade`,
-          `${result.summary.criticalCount} kritiska, ${result.summary.warningCount} varningar, ${result.summary.suggestionCount} förslag.`,
+          `AI-granskning klar — ${pluralizeSv(result.summary.totalFindings, 'avvikelse', 'avvikelser')}`,
+          `${pluralizeSv(result.summary.criticalCount, 'kritisk', 'kritiska')}, ${pluralizeSv(result.summary.warningCount, 'varning', 'varningar')}, ${pluralizeSv(result.summary.suggestionCount, 'förslag', 'förslag')}.`,
         )
       }
       await refreshAfterMutation(result.picklist)
@@ -326,6 +333,36 @@ export function PicklistsAiView({
       toast.error('Kunde inte åtgärda fynd', getErrorMessage(err))
     } finally {
       setMutatingFindingId(null)
+    }
+  }
+
+  const handleApplyAllActionable = async (findings: AiReviewFindingDto[]) => {
+    if (!detail || findings.length === 0) return
+    setApplyingBatch(true)
+    let appliedCount = 0
+    let latestPicklist: PicklistDetailDto | undefined
+    try {
+      for (const f of findings) {
+        const res = await api.applyPicklistFinding(detail.id, f.id, {
+          resolvedBy: operatorName,
+          resolutionNote: 'Åtgärdad via batch-tillämpning av AI-förslag.',
+        })
+        appliedCount += 1
+        latestPicklist = res.picklist
+      }
+      toast.success(
+        `${pluralizeSv(appliedCount, 'rekommendation', 'rekommendationer')} tillämpade`,
+        'Plocklistans rader, vikt och kostnad har uppdaterats.',
+      )
+      await refreshAfterMutation(latestPicklist)
+    } catch (err) {
+      toast.error(
+        `Tillämpade ${appliedCount} av ${findings.length} innan fel uppstod`,
+        getErrorMessage(err),
+      )
+      await refreshAfterMutation(latestPicklist)
+    } finally {
+      setApplyingBatch(false)
     }
   }
 
@@ -376,26 +413,28 @@ export function PicklistsAiView({
         overrideOpenCriticalFindings: options?.override ?? false,
       })
 
-      const feedbackByStatus: Partial<Record<PicklistStatus, [string, string]>> = {
+      const feedbackByStatus: Partial<
+        Record<PicklistStatus, [string, string]>
+      > = {
         Godkänd: [
           `Plocklista ${updated.picklistNumber} godkänd`,
-          'Lagersaldo har reserverats och plocklistan är redo för lagergolvet.',
+          'Lagersaldo reserverat — redo för lagergolvet.',
         ],
         UnderPlock: [
           'Lagerplock startat',
           'Växlar till hyllplatssorterat lager-plockläge.',
         ],
         Packad: [
-          `Plocklista ${updated.picklistNumber} markerad packad`,
+          `Plocklista ${updated.picklistNumber} packad`,
           'Redo att boka transport eller skicka utleverans.',
         ],
         Skickad: [
-          'Utleverans skickad & lagersaldo draget',
-          'Kostnadsverifikation köad till Fortnox Ekonomi och SDB/KMA-händelse loggad.',
+          'Utleverans skickad & saldo draget',
+          'Kostnadsverifikation köad till Fortnox Ekonomi och KMA-händelse loggad.',
         ],
         Levererad: [
-          `Plocklista ${updated.picklistNumber} markerad levererad`,
-          'Överblivet material kan nu returneras från arbetsplatsen.',
+          `Plocklista ${updated.picklistNumber} levererad`,
+          'Oanvänt material kan returneras från arbetsplatsen.',
         ],
       }
 
@@ -457,7 +496,7 @@ export function PicklistsAiView({
       const updated = await api.updatePicklistItem(detail.id, itemId, {
         requestedQuantity: qty,
       })
-      toast.success('Antal uppdaterat', 'Totalvikt och kostnad har räknats om.')
+      toast.success('Antal uppdaterat', 'Totalvikt och kostnad omräknade.')
       setEditingItemId(null)
       await refreshAfterMutation(updated)
     } catch (err) {
@@ -486,10 +525,7 @@ export function PicklistsAiView({
         performedBy: operatorName,
         items,
       })
-      toast.success(
-        'Plockstatus sparad',
-        `Uppdaterad av ${operatorName} på lagergolvet.`,
-      )
+      toast.success('Plockstatus sparad', `Uppdaterad av ${operatorName}.`)
       await refreshAfterMutation(updated)
     } catch (err) {
       toast.error('Kunde inte spara plockstatus', getErrorMessage(err))
@@ -516,124 +552,112 @@ export function PicklistsAiView({
         />
       )}
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Left Picklist Master List */}
-        <aside className="space-y-3 xl:col-span-4 2xl:col-span-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-bold tracking-wide text-slate-800 uppercase">
-                Plocklistor ({picklists.length})
-              </h2>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        {/* Sticky Left Master Rail */}
+        <aside className="flex flex-col overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] 2xl:col-span-3">
+          <div className="border-b border-[#D9DDD9] bg-[#F7F8F7] p-3">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Sök nr, titel, projekt…"
+                  className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-2.5 pl-8 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#134E4A] focus:outline-none"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                title="Ny plocklista"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[5px] bg-[#134E4A] px-2.5 text-xs font-medium text-white hover:bg-[#0F3F3C]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Ny
               </button>
             </div>
 
-            <div className="mt-3 space-y-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Sök nr, titel, projekt..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as PicklistStatus | '')
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
+            <div className="mt-2.5 grid grid-cols-4 gap-0.5 rounded-[5px] border border-[#CFD5D2] bg-white p-0.5 text-[11px]">
+              {(
+                [
+                  ['all', 'Alla'],
+                  ['attention', 'Åtgärd'],
+                  ['picking', 'Plock'],
+                  ['delivered', 'Klar'],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setQuickTab(tab)}
+                  className={`rounded-[4px] py-1 font-medium transition-colors ${
+                    quickTab === tab
+                      ? 'bg-[#134E4A] text-white'
+                      : 'text-[#4B5563] hover:text-[#111827]'
+                  }`}
                 >
-                  <option value="">Alla statusar</option>
-                  {PICKLIST_WORKFLOW_STEPS.map((st) => (
-                    <option key={st} value={st}>
-                      {PICKLIST_STATUS_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={aiFilter}
-                  onChange={(e) =>
-                    setAiFilter(e.target.value as AiReviewStatus | '')
-                  }
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
-                >
-                  <option value="">Alla AI-statusar</option>
-                  <option value="EjGranskad">Ej granskad</option>
-                  <option value="AvvikelserHittade">Avvikelser</option>
-                  <option value="Godkänd">AI-godkänd</option>
-                </select>
-              </div>
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="space-y-2.5">
-            {picklists.length === 0 ? (
-              <EmptyState
-                icon={<ClipboardList className="h-5 w-5" />}
-                title="Inga plocklistor"
-                description="Skapa en ny plocklista eller rensa filtren."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateModal(true)}
-                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
-                  >
-                    + Ny plocklista
-                  </button>
-                }
-              />
+          <div className="divide-y divide-[#E8EBE8] overflow-y-auto">
+            {filteredPicklists.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[#6B7280]">
+                <ClipboardList className="mx-auto mb-2 h-4 w-4 text-[#9CA3AF]" />
+                Inga plocklistor i detta filter.
+              </div>
             ) : (
-              picklists.map((pl) => {
+              filteredPicklists.map((pl) => {
                 const selected = pl.id === selectedId
                 return (
                   <button
                     key={pl.id}
                     type="button"
                     onClick={() => setSelectedId(pl.id)}
-                    className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                    className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors ${
                       selected
-                        ? 'border-amber-500 bg-white shadow-sm ring-2 ring-amber-500/15'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
+                        : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <CodeBadge>{pl.picklistNumber}</CodeBadge>
                       <PicklistStatusBadge status={pl.status} />
                     </div>
-                    <h3 className="mt-2 truncate text-sm font-semibold text-slate-900">
+                    <p className="mt-1.5 truncate text-[13px] font-medium text-[#111827]">
                       {pl.title}
-                    </h3>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">
                       {pl.projectCode} · {pl.projectName}
                     </p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <AiReviewStatusBadge status={pl.aiReviewStatus} />
-                      {pl.criticalFindingsCount > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
-                          {pl.criticalFindingsCount} kritisk
-                        </span>
-                      )}
-                      {pl.openFindingsCount > pl.criticalFindingsCount && (
-                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 tabular-nums">
-                          +{pl.openFindingsCount - pl.criticalFindingsCount} övriga
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500 tabular-nums">
-                      <span>{pl.itemCount} rader</span>
-                      <span>{formatWeight(pl.totalWeightKg)}</span>
-                      <span className="font-semibold text-slate-900">
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                      <div>
+                        {pl.criticalFindingsCount > 0 ? (
+                          <span className="font-semibold text-[#B91C1C]">
+                            {pluralizeSv(
+                              pl.criticalFindingsCount,
+                              'kritisk',
+                              'kritiska',
+                            )}
+                          </span>
+                        ) : pl.openFindingsCount > 0 ? (
+                          <span className="font-medium text-[#B45309]">
+                            {pluralizeSv(
+                              pl.openFindingsCount,
+                              'avvikelse',
+                              'avvikelser',
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[#6B7280]">
+                            {pluralizeSv(pl.itemCount, 'rad', 'rader')}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-medium whitespace-nowrap text-[#111827]">
                         {formatSek(pl.totalCostSek)}
                       </span>
                     </div>
@@ -647,294 +671,270 @@ export function PicklistsAiView({
         {/* Right Detail Workspace */}
         <div className="space-y-5 xl:col-span-8 2xl:col-span-9">
           {!detail || loadingDetail ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+            <div className="rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-center text-xs text-[#6B7280]">
               {loadingDetail
-                ? 'Laddar plocklista, artikelrader och AI-fynd…'
+                ? 'Laddar plocklista, artikelrader och fynd…'
                 : 'Välj en plocklista till vänster eller skapa en ny.'}
             </div>
           ) : (
             <>
-              {/* Header & Workflow Stepper Card */}
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CodeBadge className="text-sm">{detail.picklistNumber}</CodeBadge>
-                      <PicklistStatusBadge status={detail.status} />
-                      <AiReviewStatusBadge status={detail.aiReviewStatus} />
-                      <KmaStatusBadge status={detail.project.kmaStatus} />
+              {/* Header + Connected 7-Step Track */}
+              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                <div className="p-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <CodeBadge>{detail.picklistNumber}</CodeBadge>
+                        <PicklistStatusBadge status={detail.status} />
+                        <KmaStatusBadge status={detail.project.kmaStatus} />
+                        <span className="text-[#D1D5DB]">·</span>
+                        <AiReviewStatusBadge status={detail.aiReviewStatus} />
+                      </div>
+                      <h2 className="text-lg font-semibold text-[#111827]">
+                        {detail.title}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[#4B5563]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate({
+                              page: 'projects',
+                              projectId: detail.project.id,
+                            })
+                          }
+                          className="font-medium text-[#134E4A] hover:underline"
+                        >
+                          {detail.project.code} · {detail.project.name}
+                        </button>
+                        <span>
+                          {ENVIRONMENT_TYPE_LABELS[detail.project.environmentType]}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-[#9CA3AF]" />
+                          {detail.project.siteAddress}
+                        </span>
+                        <span className="whitespace-nowrap">
+                          Behov: {formatDate(detail.neededByDate)}
+                        </span>
+                      </div>
+                      {detail.notes && (
+                        <p className="pt-1 text-xs text-[#4B5563]">
+                          <span className="font-medium text-[#111827]">
+                            Notering:
+                          </span>{' '}
+                          {detail.notes}
+                        </p>
+                      )}
                     </div>
-                    <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                      {detail.title}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onNavigate({
-                            page: 'projects',
-                            projectId: detail.project.id,
-                          })
-                        }
-                        className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-amber-700"
-                      >
-                        {detail.project.code} · {detail.project.name}
-                      </button>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                        {ENVIRONMENT_TYPE_LABELS[detail.project.environmentType]}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                        {detail.project.siteAddress}
-                      </span>
-                      <span>Behovsdatum: {formatDate(detail.neededByDate)}</span>
-                      <span>Skapad av: {detail.createdBy}</span>
+
+                    <div className="flex shrink-0 divide-x divide-[#D9DDD9] rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] tabular-nums">
+                      <div className="px-3.5 py-2 text-right">
+                        <p className="text-[10.5px] font-medium text-[#6B7280] uppercase">
+                          Totalvikt
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                          {formatWeight(detail.totalWeightKg)}
+                        </p>
+                      </div>
+                      <div className="px-3.5 py-2 text-right">
+                        <p className="text-[10.5px] font-medium text-[#6B7280] uppercase">
+                          Materialvärde
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                          {formatSek(detail.totalCostSek)}
+                        </p>
+                      </div>
                     </div>
-                    {detail.notes && (
-                      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200/80">
-                        <strong>Notering:</strong> {detail.notes}
-                      </p>
-                    )}
                   </div>
 
-                  {/* Totals Strip */}
-                  <div className="flex shrink-0 flex-wrap gap-3 lg:flex-nowrap">
-                    <div className="rounded-xl bg-slate-50 px-4 py-2.5 text-right ring-1 ring-slate-200/90 tabular-nums">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        Totalvikt
-                      </p>
-                      <p className="mt-0.5 text-base font-bold text-slate-900">
-                        {formatWeight(detail.totalWeightKg)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 px-4 py-2.5 text-right ring-1 ring-slate-200/90 tabular-nums">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        Materialvärde
-                      </p>
-                      <p className="mt-0.5 text-base font-bold text-slate-900">
-                        {formatSek(detail.totalCostSek)}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        Kvar i budget: {formatSek(detail.project.remainingBudgetSek)}
-                      </p>
-                    </div>
+                  {/* Connected 7-Step Horizontal Track */}
+                  <div className="mt-5 overflow-x-auto border-t border-[#E8EBE8] pt-4">
+                    <ol className="flex min-w-[560px] items-start justify-between">
+                      {PICKLIST_WORKFLOW_STEPS.map((step, idx) => {
+                        const isDone = idx < currentStepIdx
+                        const isCurrent = idx === currentStepIdx
+                        const isLast =
+                          idx === PICKLIST_WORKFLOW_STEPS.length - 1
+                        return (
+                          <li
+                            key={step}
+                            className="relative flex flex-1 flex-col items-center text-center"
+                          >
+                            {!isLast && (
+                              <span
+                                aria-hidden="true"
+                                className={`absolute top-2.5 left-1/2 h-[1.5px] w-full ${
+                                  isDone ? 'bg-[#134E4A]' : 'bg-[#D9DDD9]'
+                                }`}
+                              />
+                            )}
+                            <span
+                              className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold ${
+                                isCurrent
+                                  ? 'bg-[#134E4A] text-white ring-4 ring-[#134E4A]/15'
+                                  : isDone
+                                    ? 'bg-[#134E4A] text-white'
+                                    : 'border border-[#CFD5D2] bg-white text-[#6B7280]'
+                              }`}
+                            >
+                              {isDone ? (
+                                <Check className="h-3 w-3" />
+                              ) : (
+                                idx + 1
+                              )}
+                            </span>
+                            <span
+                              className={`mt-1.5 px-1 text-[11px] whitespace-nowrap ${
+                                isCurrent
+                                  ? 'font-semibold text-[#111827]'
+                                  : isDone
+                                    ? 'font-medium text-[#374151]'
+                                    : 'text-[#6B7280]'
+                              }`}
+                            >
+                              {PICKLIST_STEPPER_SHORT_LABELS[step]}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ol>
                   </div>
                 </div>
 
-                {/* 7-Step Visual Workflow Stepper */}
-                <div className="mt-5 border-t border-slate-100 pt-4">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                    {PICKLIST_WORKFLOW_STEPS.map((step, idx) => {
-                      const isDone = idx < currentStepIdx
-                      const isCurrent = idx === currentStepIdx
-                      return (
-                        <div
-                          key={step}
-                          className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition-all ${
-                            isCurrent
-                              ? 'border-amber-500 bg-amber-50 text-amber-950 shadow-2xs ring-1 ring-amber-400/40'
-                              : isDone
-                                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
-                                : 'border-slate-200 bg-slate-50/60 text-slate-400'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                              isCurrent
-                                ? 'bg-amber-600 text-white'
-                                : isDone
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-200 text-slate-500'
-                            }`}
-                          >
-                            {isDone ? <Check className="h-3 w-3" /> : idx + 1}
-                          </span>
-                          <span className="truncate">
-                            {PICKLIST_STATUS_LABELS[step]}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
+                {/* Contextual Action Footer Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D9DDD9] bg-[#F7F8F7] px-5 py-3">
+                  <p className="text-xs text-[#4B5563]">
+                    {detail.status === 'Utkast' &&
+                      'Kör AI-granskning eller godkänn för att reservera saldo.'}
+                    {detail.status === 'AiGranskad' &&
+                      (openCriticalFindingsCount > 0 ? (
+                        <span className="font-medium text-[#B91C1C]">
+                          {pluralizeSv(
+                            openCriticalFindingsCount,
+                            'kritisk avvikelse',
+                            'kritiska avvikelser',
+                          )}{' '}
+                          öppna — åtgärda nedan före godkännande.
+                        </span>
+                      ) : (
+                        'Granskning klar utan kritiska hinder. Redo för godkännande.'
+                      ))}
+                    {detail.status === 'Godkänd' &&
+                      'Saldo reserverat. Starta lagerplock eller öppna plockläge.'}
+                    {detail.status === 'UnderPlock' &&
+                      'Lagerplock pågår. Bocka av hyllplatser och markera packad.'}
+                    {detail.status === 'Packad' &&
+                      `Packad (${formatWeight(detail.totalWeightKg)}). Boka transport eller registrera utleverans.`}
+                    {detail.status === 'Skickad' &&
+                      'Utleverans skickad & bokförd. Kvittera leverans eller registrera retur.'}
+                    {detail.status === 'Levererad' &&
+                      `Levererad till ${detail.project.siteAddress}. Överblivet material kan returneras.`}
+                  </p>
 
-                  {/* Contextual Primary Action Row */}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80">
-                    <div className="text-xs text-slate-600">
-                      {detail.status === 'Utkast' && (
-                        <span>
-                          Nästa steg: Kör <strong>AI-granskning</strong> eller
-                          godkänn för att reservera lagersaldo.
-                        </span>
-                      )}
-                      {detail.status === 'AiGranskad' && (
-                        <span>
-                          {openCriticalFindingsCount > 0 ? (
-                            <span className="font-semibold text-red-700">
-                              {openCriticalFindingsCount} kritiska AI-avvikelser
-                              öppna — åtgärda nedan före godkännande.
-                            </span>
-                          ) : (
-                            <span>
-                              AI-granskning klar utan kritiska hinder. Redo för{' '}
-                              <strong>godkännande &amp; lagerreservation</strong>.
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      {detail.status === 'Godkänd' && (
-                        <span>
-                          Saldo reserverat. Starta <strong>lagerplock</strong>{' '}
-                          för hyllplatssorterad plockning på lagergolvet.
-                        </span>
-                      )}
-                      {detail.status === 'UnderPlock' && (
-                        <span>
-                          Plock pågår på lagergolvet. Bocka av hyllplatser och
-                          markera <strong>packad</strong> när allt är klart.
-                        </span>
-                      )}
-                      {detail.status === 'Packad' && (
-                        <span>
-                          Godset är packat ({formatWeight(detail.totalWeightKg)}
-                          ). Boka transport eller registrera utleverans (drar
-                          lagersaldo &amp; synkar Fortnox).
-                        </span>
-                      )}
-                      {detail.status === 'Skickad' && (
-                        <span>
-                          Utleverans skickad &amp; bokförd. Kvittera leverans
-                          eller registrera retur av oanvänt material.
-                        </span>
-                      )}
-                      {detail.status === 'Levererad' && (
-                        <span>
-                          Levererad till {detail.project.siteAddress}. Oanvänt
-                          material kan returneras med automatisk
-                          projektkreditering.
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(detail.status === 'Utkast' ||
+                      detail.status === 'AiGranskad') && (
+                      <button
+                        type="button"
+                        disabled={updatingStatus || detail.items.length === 0}
+                        onClick={() => void handleTransitionStatus('Godkänd')}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Godkänn &amp; reservera saldo
+                      </button>
+                    )}
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(detail.status === 'Utkast' ||
-                        detail.status === 'AiGranskad') && (
+                    {canUseWarehouseMode && (
+                      <button
+                        type="button"
+                        onClick={() => setWarehouseMode((prev) => !prev)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
+                      >
+                        <Warehouse className="h-3.5 w-3.5 text-[#4B5563]" />
+                        {warehouseMode ? 'Standardvy' : 'Lager-plockläge'}
+                      </button>
+                    )}
+
+                    {detail.status === 'Godkänd' && (
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() =>
+                          void handleTransitionStatus('UnderPlock')
+                        }
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+                      >
+                        Starta lagerplock
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+
+                    {detail.status === 'UnderPlock' && (
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() => void handleTransitionStatus('Packad')}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+                      >
+                        <PackageCheck className="h-3.5 w-3.5" />
+                        Markera packad
+                      </button>
+                    )}
+
+                    {detail.status === 'Packad' && (
+                      <>
                         <button
                           type="button"
-                          disabled={updatingStatus || detail.items.length === 0}
-                          onClick={() => void handleTransitionStatus('Godkänd')}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50 ${
-                            openCriticalFindingsCount > 0
-                              ? 'bg-red-600 hover:bg-red-700'
-                              : 'bg-emerald-600 hover:bg-emerald-700'
-                          }`}
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Godkänn &amp; reservera saldo
-                        </button>
-                      )}
-
-                      {canUseWarehouseMode && (
-                        <button
-                          type="button"
-                          onClick={() => setWarehouseMode((prev) => !prev)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                            warehouseMode
-                              ? 'bg-slate-900 text-amber-300 ring-1 ring-slate-700'
-                              : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-                          }`}
-                        >
-                          <Warehouse className="h-4 w-4" />
-                          {warehouseMode
-                            ? 'Lager-plockläge aktivt'
-                            : 'Öppna Lager-plockläge'}
-                        </button>
-                      )}
-
-                      {detail.status === 'Godkänd' && (
-                        <button
-                          type="button"
-                          disabled={updatingStatus}
                           onClick={() =>
-                            void handleTransitionStatus('UnderPlock')
+                            onNavigate({
+                              page: 'transports',
+                              bookTransportPicklistId: detail.id,
+                            })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
                         >
-                          Starta lagerplock
-                          <ArrowRight className="h-4 w-4" />
+                          <Truck className="h-3.5 w-3.5 text-[#4B5563]" />
+                          Boka transport
                         </button>
-                      )}
-
-                      {detail.status === 'UnderPlock' && (
                         <button
                           type="button"
                           disabled={updatingStatus}
-                          onClick={() => void handleTransitionStatus('Packad')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                          onClick={() => void handleTransitionStatus('Skickad')}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
                         >
-                          <PackageCheck className="h-4 w-4" />
-                          Markera packad
+                          <Send className="h-3.5 w-3.5" />
+                          Skicka utleverans
                         </button>
-                      )}
+                      </>
+                    )}
 
-                      {detail.status === 'Packad' && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onNavigate({
-                                page: 'transports',
-                                bookTransportPicklistId: detail.id,
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
-                          >
-                            <Truck className="h-4 w-4" />
-                            Boka transport
-                          </button>
-                          <button
-                            type="button"
-                            disabled={updatingStatus}
-                            onClick={() =>
-                              void handleTransitionStatus('Skickad')
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
-                          >
-                            <Send className="h-4 w-4" />
-                            Skicka utleverans
-                          </button>
-                        </>
-                      )}
+                    {detail.status === 'Skickad' && (
+                      <button
+                        type="button"
+                        disabled={updatingStatus}
+                        onClick={() => void handleTransitionStatus('Levererad')}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Markera levererad
+                      </button>
+                    )}
 
-                      {detail.status === 'Skickad' && (
-                        <button
-                          type="button"
-                          disabled={updatingStatus}
-                          onClick={() =>
-                            void handleTransitionStatus('Levererad')
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Markera levererad
-                        </button>
-                      )}
-
-                      {canReturnMaterials && (
-                        <button
-                          type="button"
-                          onClick={() => setShowReturnModal(true)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                          Registrera retur
-                        </button>
-                      )}
-                    </div>
+                    {canReturnMaterials && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReturnModal(true)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 text-[#4B5563]" />
+                        Registrera retur
+                      </button>
+                    )}
                   </div>
                 </div>
               </section>
 
-              {/* Warehouse Floor Mode OR AI Panel + Items */}
               {warehouseMode && canUseWarehouseMode ? (
                 <WarehousePickMode
                   picklist={detail}
@@ -945,30 +945,40 @@ export function PicklistsAiView({
                 />
               ) : (
                 <>
-                  {/* Prominent Hybrid AI Review Panel */}
                   <AiFindingsPanel
                     picklist={detail}
                     runningReview={runningReview}
+                    applyingBatch={applyingBatch}
                     lastEngineMeta={lastEngineMeta}
                     lastSummary={lastAiSummary}
                     onRunReview={handleRunAiReview}
                     onApplyFinding={handleApplyFinding}
+                    onApplyAllActionable={handleApplyAllActionable}
                     onDismissFinding={handleDismissFinding}
                     mutatingFindingId={mutatingFindingId}
                   />
 
-                  {/* Add Article Bar (when editable) */}
-                  {canEditLines && (
-                    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                      <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase">
-                        Lägg till artikel på plocklista
+                  {/* Material Lines ERP Table */}
+                  <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-3">
+                      <h3 className="text-[13px] font-semibold text-[#111827]">
+                        Materialrader ({detail.items.length})
                       </h3>
+                      <span className="text-xs whitespace-nowrap text-[#4B5563] tabular-nums">
+                        {formatWeight(detail.totalWeightKg)} ·{' '}
+                        <strong className="font-semibold text-[#111827]">
+                          {formatSek(detail.totalCostSek)}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {canEditLines && (
                       <form
                         onSubmit={(e) => void handleAddArticle(e)}
-                        className="mt-2.5 flex flex-col gap-2.5 lg:flex-row lg:items-start"
+                        className="flex flex-col gap-2 border-b border-[#D9DDD9] bg-[#F7F8F7] px-4 py-3 sm:flex-row sm:items-start"
                       >
                         <div ref={articlePickerRef} className="relative flex-1">
-                          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
                           <input
                             type="text"
                             value={
@@ -982,15 +992,15 @@ export function PicklistsAiView({
                               setArticleSearch(e.target.value)
                               setArticleDropdownOpen(true)
                             }}
-                            placeholder="Sök artikel (SKU, namn, dimension, hyllplats)..."
-                            className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+                            placeholder="Lägg till artikel (sök SKU, namn, dimension eller hyllplats)…"
+                            className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-3 pl-8 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#134E4A] focus:outline-none"
                           />
 
                           {articleDropdownOpen && !chosenArticle && (
-                            <div className="absolute right-0 left-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+                            <div className="absolute right-0 left-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-[5px] border border-[#CFD5D2] bg-white shadow-lg">
                               {matchingArticles.length === 0 ? (
-                                <p className="px-4 py-3 text-xs text-slate-500">
-                                  Inga matchande artiklar i lagret.
+                                <p className="px-3.5 py-3 text-xs text-[#6B7280]">
+                                  Inga matchande artiklar.
                                 </p>
                               ) : (
                                 matchingArticles.map((art) => (
@@ -1001,41 +1011,39 @@ export function PicklistsAiView({
                                       setChosenArticle(art)
                                       setArticleDropdownOpen(false)
                                     }}
-                                    className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-2.5 text-left last:border-b-0 hover:bg-amber-50/60"
+                                    className="flex w-full items-center justify-between gap-3 border-b border-[#E8EBE8] px-3.5 py-2 text-left last:border-b-0 hover:bg-[#F7F8F7]"
                                   >
                                     <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-1.5">
+                                      <div className="flex items-center gap-2">
                                         <CodeBadge>{art.sku}</CodeBadge>
-                                        <span className="truncate text-xs font-semibold text-slate-900">
+                                        <span className="truncate text-xs font-medium text-[#111827]">
                                           {art.name}
                                         </span>
-                                        {art.dimensionMm && (
-                                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                                            {art.dimensionMm}
-                                          </span>
-                                        )}
                                       </div>
-                                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                                        <span>Hylla {art.shelfLocation}</span>
-                                        <span>
-                                          {ARTICLE_ENV_CLASS_LABELS[art.environmentClass]}
-                                        </span>
-                                        <span>{art.ecoCertification}</span>
-                                      </div>
+                                      <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                                        Hylla {art.shelfLocation} ·{' '}
+                                        {
+                                          ARTICLE_ENV_CLASS_LABELS[
+                                            art.environmentClass
+                                          ]
+                                        }{' '}
+                                        · {art.ecoCertification}
+                                      </p>
                                     </div>
                                     <div className="shrink-0 text-right tabular-nums">
                                       <p
-                                        className={`text-xs font-bold ${
+                                        className={`text-xs font-medium whitespace-nowrap ${
                                           art.isLowStock
-                                            ? 'text-red-600'
-                                            : 'text-emerald-700'
+                                            ? 'text-[#B91C1C]'
+                                            : 'text-[#134E4A]'
                                         }`}
                                       >
-                                        Ledigt: {formatNumber(art.availableQuantity)}{' '}
+                                        Ledigt:{' '}
+                                        {formatNumber(art.availableQuantity)}{' '}
                                         {art.unit}
                                       </p>
-                                      <p className="text-[11px] text-slate-600">
-                                        {formatSek(art.unitPriceSek)} / {art.unit}
+                                      <p className="text-[11px] whitespace-nowrap text-[#6B7280]">
+                                        {formatSek(art.unitPriceSek)}
                                       </p>
                                     </div>
                                   </button>
@@ -1045,26 +1053,20 @@ export function PicklistsAiView({
                           )}
 
                           {chosenArticle && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#4B5563]">
                               <ShelfBadge location={chosenArticle.shelfLocation} />
                               <span
-                                className={`font-semibold tabular-nums ${
+                                className={`font-medium tabular-nums ${
                                   chosenArticle.isLowStock
-                                    ? 'text-red-600'
-                                    : 'text-emerald-700'
+                                    ? 'text-[#B91C1C]'
+                                    : 'text-[#134E4A]'
                                 }`}
                               >
-                                Ledigt saldo:{' '}
+                                Ledigt:{' '}
                                 {formatNumber(chosenArticle.availableQuantity)}{' '}
                                 {chosenArticle.unit}
                               </span>
-                              <span>
-                                Miljö:{' '}
-                                {ARTICLE_ENV_CLASS_LABELS[chosenArticle.environmentClass]}
-                              </span>
-                              <span>
-                                Pris: {formatSek(chosenArticle.unitPriceSek)}
-                              </span>
+                              <span>{formatSek(chosenArticle.unitPriceSek)}</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1072,9 +1074,9 @@ export function PicklistsAiView({
                                   setArticleSearch('')
                                   setArticleDropdownOpen(true)
                                 }}
-                                className="font-semibold text-amber-700 underline"
+                                className="font-medium text-[#134E4A] hover:underline"
                               >
-                                Byt artikel
+                                Byt
                               </button>
                             </div>
                           )}
@@ -1088,59 +1090,55 @@ export function PicklistsAiView({
                             value={addQty}
                             onChange={(e) => setAddQty(e.target.value)}
                             aria-label="Antal"
-                            className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 tabular-nums focus:border-amber-500 focus:outline-none"
+                            className="h-8 w-20 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-right text-xs font-medium text-[#111827] tabular-nums focus:border-[#134E4A] focus:outline-none"
                           />
                           <button
                             type="submit"
                             disabled={!chosenArticle || addingItem}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
+                            className="inline-flex h-8 items-center gap-1 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-40"
                           >
-                            <Plus className="h-4 w-4" />
-                            {addingItem ? 'Lägger till…' : 'Lägg till'}
+                            <Plus className="h-3.5 w-3.5" />
+                            Lägg till
                           </button>
                         </div>
                       </form>
-                    </section>
-                  )}
-
-                  {/* Line Items Table */}
-                  <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-                    <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        Materialrader ({detail.items.length})
-                      </h3>
-                      <span className="text-xs text-slate-500 tabular-nums">
-                        Totalt {formatWeight(detail.totalWeightKg)} ·{' '}
-                        <strong className="text-slate-900">
-                          {formatSek(detail.totalCostSek)}
-                        </strong>
-                      </span>
-                    </div>
+                    )}
 
                     {detail.items.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-500">
-                        Plocklistan innehåller inga artikelrader ännu. Lägg till
-                        material ovan.
+                      <div className="p-8 text-center text-xs text-[#6B7280]">
+                        Inga artikelrader ännu. Lägg till material ovan.
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+                          <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
                             <tr>
-                              <th className="px-4 py-2.5">Hyllplats</th>
-                              <th className="px-4 py-2.5">Artikel &amp; KMA</th>
-                              <th className="px-4 py-2.5 text-right">Begärt</th>
-                              <th className="px-4 py-2.5 text-right">Plockat</th>
-                              <th className="px-4 py-2.5 text-right">Retur</th>
-                              <th className="px-4 py-2.5 text-right">
-                                Ledigt saldo
+                              <th className="px-4 py-2 whitespace-nowrap">
+                                Hylla
                               </th>
-                              <th className="px-4 py-2.5 text-right">Vikt</th>
-                              <th className="px-4 py-2.5 text-right">Summa</th>
-                              {canEditLines && <th className="px-3 py-2.5" />}
+                              <th className="px-4 py-2">Artikel &amp; KMA</th>
+                              <th className="px-3 py-2 text-right whitespace-nowrap">
+                                Begärt
+                              </th>
+                              <th className="px-3 py-2 text-right whitespace-nowrap">
+                                Plockat
+                              </th>
+                              <th className="px-3 py-2 text-right whitespace-nowrap">
+                                Retur
+                              </th>
+                              <th className="px-3 py-2 text-right whitespace-nowrap">
+                                Ledigt
+                              </th>
+                              <th className="px-3 py-2 text-right whitespace-nowrap">
+                                Vikt
+                              </th>
+                              <th className="px-4 py-2 text-right whitespace-nowrap">
+                                Summa
+                              </th>
+                              {canEditLines && <th className="w-8 px-2 py-2" />}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100">
+                          <tbody className="divide-y divide-[#E8EBE8]">
                             {detail.items.map((item) => {
                               const shortage =
                                 canEditLines &&
@@ -1152,53 +1150,51 @@ export function PicklistsAiView({
                                   key={item.id}
                                   className={
                                     shortage
-                                      ? 'bg-red-50/40'
-                                      : 'hover:bg-slate-50/80'
+                                      ? 'bg-[#FEF2F2]/60'
+                                      : 'hover:bg-[#F7F8F7]'
                                   }
                                 >
-                                  <td className="px-4 py-3 align-top">
+                                  <td className="px-4 py-2.5 align-top whitespace-nowrap">
                                     <ShelfBadge
                                       location={item.shelfLocationSnapshot}
                                     />
                                   </td>
-                                  <td className="px-4 py-3 align-top">
-                                    <div className="flex flex-wrap items-center gap-1.5">
+                                  <td className="px-4 py-2.5 align-top">
+                                    <div className="flex flex-wrap items-center gap-2">
                                       <CodeBadge>{item.articleSku}</CodeBadge>
-                                      <span className="font-semibold text-slate-900">
+                                      <span className="font-medium text-[#111827]">
                                         {item.articleName}
                                       </span>
                                     </div>
-                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280]">
                                       {item.dimensionMm && (
-                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+                                        <span className="font-mono text-[#374151]">
                                           {item.dimensionMm}
                                         </span>
                                       )}
-                                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                                      <span>
                                         {
                                           ARTICLE_ENV_CLASS_LABELS[
                                             item.environmentClass
                                           ]
                                         }
                                       </span>
-                                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-800">
-                                        {item.ecoCertification}
-                                      </span>
+                                      <span>{item.ecoCertification}</span>
                                       {item.requiresSafetyDataSheet && (
-                                        <span className="inline-flex items-center gap-0.5 rounded bg-orange-50 px-1.5 py-0.5 font-mono font-medium text-orange-900">
-                                          <FileText className="h-2.5 w-2.5" />
-                                          SDB {item.safetyDataSheetCode ?? ''}
+                                        <span className="font-mono text-[#374151]">
+                                          {formatSafetyDataSheetCode(
+                                            item.safetyDataSheetCode,
+                                          )}
                                         </span>
                                       )}
                                       {item.requiresPpe && (
-                                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-900">
-                                          <HardHat className="h-2.5 w-2.5" />
-                                          PPE
+                                        <span className="font-medium text-[#B45309]">
+                                          PPE krävs
                                         </span>
                                       )}
                                     </div>
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top tabular-nums">
+                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
                                     {isEditing ? (
                                       <div className="inline-flex items-center gap-1">
                                         <input
@@ -1209,14 +1205,14 @@ export function PicklistsAiView({
                                           onChange={(e) =>
                                             setEditingQty(e.target.value)
                                           }
-                                          className="w-16 rounded border border-amber-400 px-1.5 py-1 text-right text-xs font-semibold"
+                                          className="w-16 rounded-[4px] border border-[#134E4A] px-1.5 py-0.5 text-right text-xs font-medium"
                                         />
                                         <button
                                           type="button"
                                           onClick={() =>
                                             void handleUpdateItemQty(item.id)
                                           }
-                                          className="rounded bg-emerald-600 px-1.5 py-1 text-[10px] font-semibold text-white"
+                                          className="rounded-[4px] bg-[#134E4A] px-1.5 py-0.5 text-[10px] font-medium text-white"
                                         >
                                           OK
                                         </button>
@@ -1236,9 +1232,9 @@ export function PicklistsAiView({
                                             ? 'Klicka för att ändra antal'
                                             : undefined
                                         }
-                                        className={`font-semibold text-slate-900 ${
+                                        className={`font-medium text-[#111827] ${
                                           canEditLines
-                                            ? 'rounded px-1.5 py-0.5 hover:bg-amber-100'
+                                            ? 'rounded px-1.5 py-0.5 hover:bg-[#ECEEEB]'
                                             : ''
                                         }`}
                                       >
@@ -1247,45 +1243,40 @@ export function PicklistsAiView({
                                       </button>
                                     )}
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top tabular-nums text-slate-700">
+                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
                                     {formatNumber(item.pickedQuantity)}{' '}
                                     {item.unit}
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top tabular-nums">
+                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
                                     {item.returnedQuantity > 0 ? (
-                                      <span className="font-semibold text-emerald-700">
+                                      <span className="font-medium text-[#134E4A]">
                                         {formatNumber(item.returnedQuantity)}{' '}
                                         {item.unit}
                                       </span>
                                     ) : (
-                                      <span className="text-slate-400">0</span>
+                                      <span className="text-[#9CA3AF]">0</span>
                                     )}
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top tabular-nums">
+                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
                                     <span
-                                      className={`font-semibold ${
+                                      className={`font-medium ${
                                         shortage
-                                          ? 'text-red-600'
-                                          : 'text-slate-700'
+                                          ? 'text-[#B91C1C]'
+                                          : 'text-[#374151]'
                                       }`}
                                     >
                                       {formatNumber(item.availableQuantity)}{' '}
                                       {item.unit}
                                     </span>
-                                    {shortage && (
-                                      <p className="text-[10px] font-semibold text-red-600">
-                                        Brist!
-                                      </p>
-                                    )}
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top tabular-nums text-slate-600">
+                                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
                                     {formatWeight(item.lineWeightKg)}
                                   </td>
-                                  <td className="px-4 py-3 text-right align-top font-semibold tabular-nums text-slate-900">
+                                  <td className="px-4 py-2.5 text-right align-top font-medium whitespace-nowrap text-[#111827] tabular-nums">
                                     {formatSek(item.lineCostSek)}
                                   </td>
                                   {canEditLines && (
-                                    <td className="px-3 py-3 text-right align-top">
+                                    <td className="px-2 py-2.5 text-right align-top">
                                       <button
                                         type="button"
                                         onClick={() =>
@@ -1294,8 +1285,8 @@ export function PicklistsAiView({
                                             item.articleName,
                                           )
                                         }
-                                        title="Ta bort artikelrad"
-                                        className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                        title="Ta bort rad"
+                                        className="rounded p-1 text-[#9CA3AF] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
                                       </button>
@@ -1312,36 +1303,34 @@ export function PicklistsAiView({
                 </>
               )}
 
-              {/* Bottom Traceability: Linked Transports & Stock Ledger */}
               {(detail.transports.length > 0 || detail.movements.length > 0) && (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                   {detail.transports.length > 0 && (
-                    <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                      <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3">
-                        <Truck className="h-4 w-4 text-blue-600" />
-                        <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase">
+                    <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                      <div className="border-b border-[#D9DDD9] px-4 py-2.5">
+                        <h3 className="text-xs font-semibold text-[#111827]">
                           Kopplade transporter ({detail.transports.length})
                         </h3>
                       </div>
-                      <div className="divide-y divide-slate-100">
+                      <div className="divide-y divide-[#E8EBE8]">
                         {detail.transports.map((tr) => (
                           <div
                             key={tr.id}
-                            className="flex items-center justify-between gap-2 px-5 py-3 text-xs"
+                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
                           >
-                            <div>
+                            <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <CodeBadge>{tr.transportNumber}</CodeBadge>
                                 <TransportStatusBadge status={tr.status} />
                               </div>
-                              <p className="mt-1 text-slate-600">
-                                {tr.vehicleName} · Chaufför: {tr.driverName}
+                              <p className="mt-1 truncate text-[11px] text-[#6B7280]">
+                                {tr.vehicleName} · {tr.driverName}
                               </p>
                             </div>
                             <button
                               type="button"
                               onClick={() => onNavigate({ page: 'transports' })}
-                              className="font-semibold text-amber-700 hover:text-amber-800"
+                              className="shrink-0 font-medium text-[#134E4A] hover:underline"
                             >
                               Öppna
                             </button>
@@ -1352,35 +1341,35 @@ export function PicklistsAiView({
                   )}
 
                   {detail.movements.length > 0 && (
-                    <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                      <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3">
-                        <History className="h-4 w-4 text-slate-600" />
-                        <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase">
+                    <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                      <div className="border-b border-[#D9DDD9] px-4 py-2.5">
+                        <h3 className="text-xs font-semibold text-[#111827]">
                           Lagertransaktioner ({detail.movements.length})
                         </h3>
                       </div>
-                      <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+                      <div className="max-h-56 divide-y divide-[#E8EBE8] overflow-y-auto">
                         {detail.movements.map((mv) => (
                           <div
                             key={mv.id}
-                            className="flex items-center justify-between gap-2 px-5 py-2.5 text-xs"
+                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
                           >
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
                                 <StockMovementBadge type={mv.movementType} />
-                                <span className="truncate font-medium text-slate-800">
+                                <span className="truncate font-mono text-[11px] text-[#374151]">
                                   {mv.articleSku}
                                 </span>
                               </div>
-                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                                {mv.performedBy} · {formatDateTime(mv.createdAt)}
+                              <p className="mt-0.5 truncate text-[11px] text-[#6B7280]">
+                                {mv.performedBy} ·{' '}
+                                {formatShortDateTime(mv.createdAt)}
                               </p>
                             </div>
                             <span
-                              className={`shrink-0 font-mono font-bold tabular-nums ${
+                              className={`shrink-0 font-mono font-semibold whitespace-nowrap tabular-nums ${
                                 mv.quantityDelta >= 0
-                                  ? 'text-emerald-700'
-                                  : 'text-slate-900'
+                                  ? 'text-[#134E4A]'
+                                  : 'text-[#111827]'
                               }`}
                             >
                               {mv.quantityDelta > 0 ? '+' : ''}
@@ -1398,7 +1387,6 @@ export function PicklistsAiView({
         </div>
       </div>
 
-      {/* Create New Picklist Modal */}
       <CreatePicklistModal
         open={showCreateModal}
         onClose={() => setShowCreateModal(false)}
@@ -1411,7 +1399,6 @@ export function PicklistsAiView({
         }}
       />
 
-      {/* Return Materials Modal */}
       {detail && (
         <ReturnMaterialsModal
           open={showReturnModal}
@@ -1424,11 +1411,10 @@ export function PicklistsAiView({
         />
       )}
 
-      {/* Critical Findings Override Guard Modal */}
       <Modal
         open={showOverrideModal}
         onClose={() => setShowOverrideModal(false)}
-        title="Öppna kritiska AI-avvikelser upptäckta"
+        title="Öppna kritiska avvikelser"
         subtitle="Standardrutin är att åtgärda kritiska fynd före godkännande"
         size="md"
         footer={
@@ -1436,7 +1422,7 @@ export function PicklistsAiView({
             <button
               type="button"
               onClick={() => setShowOverrideModal(false)}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
             >
               Gå tillbaka &amp; åtgärda
             </button>
@@ -1450,39 +1436,43 @@ export function PicklistsAiView({
                   note: overrideNote.trim(),
                 })
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] disabled:opacity-40"
             >
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldAlert className="h-3.5 w-3.5" />
               Godkänn ändå (loggas i KMA)
             </button>
           </>
         }
       >
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-red-950">
-            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <div className="text-xs leading-relaxed">
+          <div className="flex items-start gap-2.5 rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] p-3 text-[#7F1D1D]">
+            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+            <p className="text-xs leading-relaxed">
               Det finns{' '}
-              <strong>{openCriticalFindingsCount} öppna kritiska fynd</strong> på
-              denna plocklista (t.ex. dimensionskrock, saknat obligatoriskt
-              tillbehör eller miljöklassfel). Vi rekommenderar att använda
-              1-klicksåtgärderna i AI-panelen.
-            </div>
+              <strong>
+                {pluralizeSv(
+                  openCriticalFindingsCount,
+                  'öppet kritiskt fynd',
+                  'öppna kritiska fynd',
+                )}
+              </strong>{' '}
+              på denna plocklista. Åtgärda via granskningspanelen eller ange en
+              motivering för avsteg nedan.
+            </p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Obligatorisk motivering vid avsteg *
             </label>
             <textarea
               rows={3}
               value={overrideNote}
               onChange={(e) => setOverrideNote(e.target.value)}
-              placeholder="Ange varför plocklistan godkänns trots öppna kritiska AI-varningar..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-red-500 focus:outline-none"
+              placeholder="Ange varför plocklistan godkänns trots kritiska varningar…"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
             />
-            <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-              <AlertTriangle className="h-3 w-3 text-amber-600" />
+            <p className="mt-1 text-[11px] text-[#6B7280]">
               Avsteget loggas på {operatorName} i projektets KMA-revisionsspår.
             </p>
           </div>

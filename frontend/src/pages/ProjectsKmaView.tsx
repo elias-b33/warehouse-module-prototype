@@ -1,17 +1,10 @@
 import {
   ArrowUpRight,
   Building2,
-  CheckCircle2,
-  ClipboardCheck,
   FileText,
-  HardHat,
   MapPin,
   Plus,
   Search,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Truck,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Modal } from '../components/ui/Modal'
@@ -35,10 +28,12 @@ import {
   ENVIRONMENT_TYPE_LABELS,
   KMA_STATUS_LABELS,
   formatDate,
-  formatDateTime,
+  formatSafetyDataSheetCode,
   formatSek,
+  formatShortDateTime,
   formatWeight,
   getErrorMessage,
+  pluralizeSv,
 } from '../lib/format'
 import type {
   ArticleDto,
@@ -90,7 +85,6 @@ export function ProjectsKmaView({
   const [error, setError] = useState<string | null>(null)
   const [mutatingCheckId, setMutatingCheckId] = useState<number | null>(null)
 
-  // Add KMA check modal state
   const [showAddCheck, setShowAddCheck] = useState(false)
   const [newCategory, setNewCategory] = useState<KmaCategory>('Miljö')
   const [newTitle, setNewTitle] = useState('')
@@ -133,17 +127,20 @@ export function ProjectsKmaView({
     }
   }, [search, statusFilter])
 
-  const loadDetail = useCallback(async (id: number) => {
-    setLoadingDetail(true)
-    try {
-      const result = await api.getProject(id)
-      setDetail(result)
-    } catch (err) {
-      toast.error('Kunde inte läsa projektdata', getErrorMessage(err))
-    } finally {
-      setLoadingDetail(false)
-    }
-  }, [toast])
+  const loadDetail = useCallback(
+    async (id: number) => {
+      setLoadingDetail(true)
+      try {
+        const result = await api.getProject(id)
+        setDetail(result)
+      } catch (err) {
+        toast.error('Kunde inte läsa projektdata', getErrorMessage(err))
+      } finally {
+        setLoadingDetail(false)
+      }
+    },
+    [toast],
+  )
 
   useEffect(() => {
     void loadProjects()
@@ -173,8 +170,8 @@ export function ProjectsKmaView({
         linkedSafetyDoc: item.linkedSafetyDoc,
       })
       toast.success(
-        `KMA-kontroll uppdaterad till "${KMA_STATUS_LABELS[res.item.status]}"`,
-        `Projektets samlade KMA-status: ${KMA_STATUS_LABELS[res.projectKmaStatus]}. Händelse synkad till KMA-plattform.`,
+        `KMA-kontroll uppdaterad till ”${KMA_STATUS_LABELS[res.item.status]}”`,
+        `Projektets samlade KMA-status: ${KMA_STATUS_LABELS[res.projectKmaStatus]}.`,
       )
       await Promise.all([loadDetail(detail.id), loadProjects()])
     } catch (err) {
@@ -198,7 +195,7 @@ export function ProjectsKmaView({
         linkedSafetyDoc: newSafetyDoc.trim() || null,
       })
       toast.success(
-        'Ny KMA-kontrollpunkt tillagd',
+        'KMA-kontrollpunkt tillagd',
         `${res.item.category}: ${res.item.title}`,
       )
       setShowAddCheck(false)
@@ -220,10 +217,7 @@ export function ProjectsKmaView({
   }, [detail, kmaCategoryFilter])
 
   const safetyArticles = useMemo(
-    () =>
-      articles.filter(
-        (a) => a.requiresSafetyDataSheet || a.requiresPpe,
-      ),
+    () => articles.filter((a) => a.requiresSafetyDataSheet || a.requiresPpe),
     [articles],
   )
 
@@ -241,193 +235,198 @@ export function ProjectsKmaView({
         />
       )}
 
-      {/* Platform Story Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-        <div className="flex items-start gap-2.5">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-          <div>
-            <p className="text-xs font-semibold text-emerald-950">
-              Befintlig KMA-kärna kopplad direkt till Lager &amp; Logistik
-            </p>
-            <p className="text-xs text-emerald-800">
-              Projektets miljötyp, BASTA/SundaHus-krav och öppna KMA-kontroller
-              läses automatiskt av AI-granskningsmotorn när material plockas.
-            </p>
+      {/* Flush Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1 max-w-md">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Sök projektkod, projektnamn eller beställare…"
+              className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-3 pl-8 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#134E4A] focus:outline-none"
+            />
           </div>
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as ProjectStatus | '')
+            }
+            className="h-8 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-medium text-[#374151] focus:border-[#134E4A] focus:outline-none"
+          >
+            <option value="">Alla statusar</option>
+            <option value="Aktiv">Aktiv</option>
+            <option value="Planerad">Planerad</option>
+            <option value="Pausad">Pausad</option>
+            <option value="Avslutad">Avslutad</option>
+          </select>
         </div>
+
         <button
           type="button"
-          onClick={() => onNavigate({ page: 'picklists', openCreatePicklist: true })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
+          onClick={() =>
+            onNavigate({ page: 'picklists', openCreatePicklist: true })
+          }
+          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Plus className="h-3.5 w-3.5 text-[#134E4A]" />
           Beställ material till projekt
         </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Sök projektkod, projektnamn eller beställare..."
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:bg-white focus:outline-none"
-          />
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as ProjectStatus | '')}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
-        >
-          <option value="">Alla projektstatusar</option>
-          <option value="Aktiv">Aktiv</option>
-          <option value="Planerad">Planerad</option>
-          <option value="Pausad">Pausad</option>
-          <option value="Avslutad">Avslutad</option>
-        </select>
-      </div>
-
-      {/* Master-Detail Split */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Left Project List */}
-        <div className="space-y-3 xl:col-span-4">
+      {/* Master-Detail Layout */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        {/* Sticky Left Project Rail */}
+        <aside className="xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto 2xl:col-span-3">
           {projects.length === 0 ? (
             <EmptyState
-              icon={<Building2 className="h-5 w-5" />}
+              icon={<Building2 className="h-4 w-4" />}
               title="Inga projekt hittades"
-              description="Justera sökning eller statusfilter för att visa dina byggprojekt."
+              description="Justera sökning eller statusfilter."
             />
           ) : (
-            projects.map((p) => {
-              const isSelected = p.id === selectedId
-              const usedPct =
-                p.budgetSek > 0
-                  ? Math.round(((p.netCostSek + p.reservedCostSek) / p.budgetSek) * 100)
-                  : 0
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedId(p.id)}
-                  className={`w-full rounded-xl border p-4 text-left transition-all ${
-                    isSelected
-                      ? 'border-amber-500 bg-white shadow-sm ring-2 ring-amber-500/15'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <CodeBadge>{p.code}</CodeBadge>
-                    <KmaStatusBadge status={p.kmaStatus} />
-                  </div>
-                  <h3 className="mt-2 text-sm font-semibold text-slate-900">
-                    {p.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">{p.customer}</p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <ProjectStatusBadge status={p.status} />
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                      {ENVIRONMENT_TYPE_LABELS[p.environmentType]}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 tabular-nums">
-                    <span>
-                      KMA: <strong className="text-slate-800">{p.kmaApprovedCount}/{p.kmaTotalCount}</strong> ok
-                    </span>
-                    <span>{p.picklistCount} plocklistor</span>
-                    <span>Budget {usedPct} %</span>
-                  </div>
-                </button>
-              )
-            })
-          )}
-        </div>
+            <div className="divide-y divide-[#E8EBE8] overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+              {projects.map((p) => {
+                const isSelected = p.id === selectedId
+                const usedPct =
+                  p.budgetSek > 0
+                    ? Math.round(
+                        ((p.netCostSek + p.reservedCostSek) / p.budgetSek) *
+                          100,
+                      )
+                    : 0
 
-        {/* Right Project Detail */}
-        <div className="xl:col-span-8">
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedId(p.id)}
+                    className={`block w-full border-l-[3px] px-4 py-3.5 text-left transition-colors ${
+                      isSelected
+                        ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
+                        : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <CodeBadge>{p.code}</CodeBadge>
+                      <KmaStatusBadge status={p.kmaStatus} />
+                    </div>
+                    <h3 className="mt-1.5 text-[13px] font-semibold text-[#111827]">
+                      {p.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-snug text-[#6B7280]">
+                      {p.customer} · {ENVIRONMENT_TYPE_LABELS[p.environmentType]}
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#4B5563] tabular-nums">
+                      <span className="whitespace-nowrap">
+                        KMA {p.kmaApprovedCount}/{p.kmaTotalCount}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        {pluralizeSv(p.picklistCount, 'plocklista', 'plocklistor')}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        Budget {usedPct} %
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* Right Detail Panel */}
+        <div className="space-y-5 xl:col-span-8 2xl:col-span-9">
           {!detail || loadingDetail ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+            <div className="rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-center text-xs text-[#6B7280]">
               {loadingDetail
                 ? 'Hämtar projektdetaljer och KMA-kontroller…'
-                : 'Välj ett projekt till vänster för att se KMA-status och materialflöden.'}
+                : 'Välj ett projekt till vänster.'}
             </div>
           ) : (
-            <div className="space-y-5">
-              {/* Project Overview Header Card */}
-              <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CodeBadge>{detail.code}</CodeBadge>
-                      <ProjectStatusBadge status={detail.status} />
-                      <KmaStatusBadge status={detail.kmaStatus} />
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                        Miljö: {ENVIRONMENT_TYPE_LABELS[detail.environmentType]}
-                      </span>
+            <>
+              {/* Project Overview Panel */}
+              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                <div className="p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CodeBadge>{detail.code}</CodeBadge>
+                        <ProjectStatusBadge status={detail.status} />
+                        <KmaStatusBadge status={detail.kmaStatus} />
+                        <span className="text-xs text-[#6B7280]">
+                          {ENVIRONMENT_TYPE_LABELS[detail.environmentType]}
+                        </span>
+                      </div>
+                      <h2 className="mt-2 text-lg font-semibold text-[#111827]">
+                        {detail.name}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4B5563]">
+                        <span className="inline-flex items-center gap-1">
+                          <Building2 className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                          {detail.customer}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                          {detail.siteAddress}
+                        </span>
+                      </div>
                     </div>
-                    <h2 className="mt-2 text-lg font-bold text-slate-900">
-                      {detail.name}
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                        {detail.customer}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                        {detail.siteAddress}
-                      </span>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAddCheck(true)}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Ny KMA-kontroll
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddCheck(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Ny KMA-kontroll
-                  </button>
-                </div>
 
-                {/* KMA Requirements callout */}
-                <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
-                  <p className="text-[11px] font-semibold tracking-wide text-amber-900 uppercase">
-                    Projektets KMA- &amp; miljökrav (styr AI-granskning)
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-950">
+                  <div className="mt-4 border-l-[3px] border-[#134E4A] bg-[#F7F8F7] py-2 pr-3 pl-3 text-xs text-[#374151]">
+                    <span className="font-semibold text-[#111827]">
+                      KMA- &amp; miljökrav (styr granskning):{' '}
+                    </span>
                     {detail.kmaRequirements}
-                  </p>
+                  </div>
                 </div>
 
-                {/* Mini Economy Strip */}
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                    <p className="text-[11px] text-slate-500">Materialbudget</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                {/* Symmetrical Economy Strip */}
+                <div className="grid grid-cols-2 divide-y divide-[#E5E8E5] border-t border-[#D9DDD9] bg-[#F7F8F7] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                  <div className="px-4 py-3 tabular-nums">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
+                      Materialbudget
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
                       {formatSek(detail.budgetSek)}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                    <p className="text-[11px] text-slate-500">Netto förbrukat</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                  <div className="px-4 py-3 tabular-nums">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
+                      Netto förbrukat
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
                       {formatSek(detail.netCostSek)}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                    <p className="text-[11px] text-slate-500">Reserverat</p>
-                    <p className="mt-1 text-sm font-bold text-amber-700 tabular-nums">
+                  <div className="px-4 py-3 tabular-nums">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
+                      Reserverat
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
                       {formatSek(detail.reservedCostSek)}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                    <p className="text-[11px] text-slate-500">Kvarvarande</p>
+                  <div className="px-4 py-3 tabular-nums">
+                    <p className="text-[11px] font-medium text-[#6B7280]">
+                      Kvarvarande
+                    </p>
                     <p
-                      className={`mt-1 text-sm font-bold tabular-nums ${
+                      className={`mt-0.5 text-sm font-semibold whitespace-nowrap ${
                         detail.remainingBudgetSek < 0
-                          ? 'text-red-600'
-                          : 'text-emerald-700'
+                          ? 'text-[#B91C1C]'
+                          : 'text-[#134E4A]'
                       }`}
                     >
                       {formatSek(detail.remainingBudgetSek)}
@@ -436,28 +435,24 @@ export function ProjectsKmaView({
                 </div>
               </section>
 
-              {/* KMA Checklist Section */}
-              <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <ClipboardCheck className="h-4 w-4 text-emerald-600" />
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      KMA-kontrollpunkter ({detail.kmaApprovedCount}/
-                      {detail.kmaTotalCount} godkända)
-                    </h3>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
+              {/* KMA Checklist */}
+              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] px-4 py-3">
+                  <h3 className="text-[13px] font-semibold text-[#111827]">
+                    KMA-kontrollpunkter ({detail.kmaApprovedCount}/
+                    {detail.kmaTotalCount} godkända)
+                  </h3>
+                  <div className="inline-flex rounded-[5px] border border-[#CFD5D2] bg-[#F7F8F7] p-0.5">
                     {(['', 'Kvalitet', 'Miljö', 'Arbetsmiljö'] as const).map(
                       (cat) => (
                         <button
                           key={cat || 'all'}
                           type="button"
                           onClick={() => setKmaCategoryFilter(cat)}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                          className={`rounded-[4px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                             kmaCategoryFilter === cat
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              ? 'bg-[#134E4A] text-white'
+                              : 'text-[#4B5563] hover:text-[#111827]'
                           }`}
                         >
                           {cat || 'Alla'}
@@ -467,39 +462,39 @@ export function ProjectsKmaView({
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#E8EBE8]">
                   {filteredChecks.length === 0 ? (
-                    <p className="px-5 py-8 text-center text-xs text-slate-500">
+                    <p className="px-4 py-8 text-center text-xs text-[#6B7280]">
                       Inga KMA-kontrollpunkter i vald kategori.
                     </p>
                   ) : (
                     filteredChecks.map((check) => (
                       <div
                         key={check.id}
-                        className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <KmaCategoryBadge category={check.category} />
-                            <span className="text-sm font-medium text-slate-900">
+                            <span className="text-[13px] font-medium text-[#111827]">
                               {check.title}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B7280]">
                             <span>Ansvarig: {check.responsible}</span>
-                            <span>
-                              Uppdaterad: {formatDateTime(check.updatedAt)}
+                            <span className="tabular-nums">
+                              {formatShortDateTime(check.updatedAt)}
                             </span>
                             {check.linkedSafetyDoc && (
-                              <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
-                                <FileText className="h-3 w-3 text-slate-500" />
+                              <span className="inline-flex items-center gap-1 font-mono text-[#374151]">
+                                <FileText className="h-3 w-3 text-[#9CA3AF]" />
                                 {check.linkedSafetyDoc}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
+                        <div className="inline-flex shrink-0 items-center rounded-[5px] border border-[#CFD5D2] bg-[#F7F8F7] p-0.5">
                           {KMA_CHECK_STATUS_OPTIONS.map((st) => {
                             const active = check.status === st
                             return (
@@ -510,14 +505,14 @@ export function ProjectsKmaView({
                                 onClick={() =>
                                   void handleChangeCheckStatus(check, st)
                                 }
-                                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all disabled:opacity-50 ${
+                                className={`rounded-[4px] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
                                   active
-                                    ? st === 'Godkänd'
-                                      ? 'bg-emerald-600 text-white shadow-2xs'
-                                      : st === 'Pågår'
-                                        ? 'bg-amber-500 text-white shadow-2xs'
-                                        : 'bg-red-600 text-white shadow-2xs'
-                                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                                    ? st === 'ÅtgärdKrävs'
+                                      ? 'bg-[#FEE2E2] font-semibold text-[#991B1B]'
+                                      : st === 'Godkänd'
+                                        ? 'bg-[#134E4A] text-white'
+                                        : 'bg-white font-semibold text-[#111827] ring-1 ring-[#CFD5D2]'
+                                    : 'text-[#4B5563] hover:text-[#111827]'
                                 }`}
                               >
                                 {KMA_STATUS_LABELS[st]}
@@ -531,85 +526,102 @@ export function ProjectsKmaView({
                 </div>
               </section>
 
-              {/* Linked Picklists & Transports */}
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                  <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Projektets plocklistor ({detail.picklists.length})
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigate({
-                          page: 'picklists',
-                          openCreatePicklist: true,
-                        })
-                      }
-                      className="text-xs font-semibold text-amber-700 hover:text-amber-800"
-                    >
-                      + Ny plocklista
-                    </button>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {detail.picklists.length === 0 ? (
-                      <p className="px-5 py-6 text-xs text-slate-500">
-                        Inga plocklistor kopplade till detta projekt ännu.
-                      </p>
-                    ) : (
-                      detail.picklists.map((pl) => (
-                        <button
-                          key={pl.id}
-                          type="button"
-                          onClick={() =>
-                            onNavigate({
-                              page: 'picklists',
-                              picklistId: pl.id,
-                            })
-                          }
-                          className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left transition-colors hover:bg-slate-50"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <CodeBadge>{pl.picklistNumber}</CodeBadge>
-                              <span className="truncate text-xs font-semibold text-slate-900">
-                                {pl.title}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex items-center gap-2">
-                              <PicklistStatusBadge status={pl.status} />
-                              <AiReviewStatusBadge status={pl.aiReviewStatus} />
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 text-right tabular-nums">
-                            <div>
-                              <p className="text-xs font-semibold text-slate-900">
-                                {formatSek(pl.totalCostSek)}
-                              </p>
-                              <p className="text-[11px] text-slate-500">
-                                {formatWeight(pl.totalWeightKg)}
-                              </p>
-                            </div>
-                            <ArrowUpRight className="h-4 w-4 text-slate-400" />
-                          </div>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </section>
+              {/* Projektets plocklistor — Full-width ERP table */}
+              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                <div className="flex items-center justify-between border-b border-[#D9DDD9] px-4 py-3">
+                  <h3 className="text-[13px] font-semibold text-[#111827]">
+                    Projektets plocklistor ({detail.picklists.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate({
+                        page: 'picklists',
+                        openCreatePicklist: true,
+                      })
+                    }
+                    className="text-xs font-medium text-[#134E4A] hover:underline"
+                  >
+                    + Ny plocklista
+                  </button>
+                </div>
 
-                <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                  <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                    <div className="flex items-center gap-2">
-                      <Truck className="h-4 w-4 text-blue-600" />
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        Kopplade transporter ({detail.transports.length})
-                      </h3>
-                    </div>
+                {detail.picklists.length === 0 ? (
+                  <p className="px-4 py-6 text-xs text-[#6B7280]">
+                    Inga plocklistor kopplade till detta projekt ännu.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                        <tr>
+                          <th className="px-4 py-2 whitespace-nowrap">Nr</th>
+                          <th className="px-4 py-2">Benämning</th>
+                          <th className="px-4 py-2 whitespace-nowrap">Status</th>
+                          <th className="px-4 py-2 whitespace-nowrap">
+                            Kontroll
+                          </th>
+                          <th className="px-4 py-2 text-right whitespace-nowrap">
+                            Vikt
+                          </th>
+                          <th className="px-4 py-2 text-right whitespace-nowrap">
+                            Belopp
+                          </th>
+                          <th className="w-8 px-2 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8EBE8]">
+                        {detail.picklists.map((pl) => (
+                          <tr
+                            key={pl.id}
+                            onClick={() =>
+                              onNavigate({
+                                page: 'picklists',
+                                picklistId: pl.id,
+                              })
+                            }
+                            className="cursor-pointer transition-colors hover:bg-[#F7F8F7]"
+                          >
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <CodeBadge>{pl.picklistNumber}</CodeBadge>
+                            </td>
+                            <td className="px-4 py-2.5 font-medium text-[#111827]">
+                              {pl.title}
+                            </td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <PicklistStatusBadge status={pl.status} />
+                            </td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <AiReviewStatusBadge status={pl.aiReviewStatus} />
+                            </td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap text-[#4B5563] tabular-nums">
+                              {formatWeight(pl.totalWeightKg)}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                              {formatSek(pl.totalCostSek)}
+                            </td>
+                            <td className="px-2 py-2.5 text-right text-[#9CA3AF]">
+                              <ArrowUpRight className="inline h-3.5 w-3.5" />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="divide-y divide-slate-100">
+                )}
+              </section>
+
+              {/* Kopplade transporter + SDB/PPE */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                  <div className="border-b border-[#D9DDD9] px-4 py-3">
+                    <h3 className="text-[13px] font-semibold text-[#111827]">
+                      Kopplade transporter ({detail.transports.length})
+                    </h3>
+                  </div>
+                  <div className="divide-y divide-[#E8EBE8]">
                     {detail.transports.length === 0 ? (
-                      <p className="px-5 py-6 text-xs text-slate-500">
+                      <p className="px-4 py-6 text-xs text-[#6B7280]">
                         Inga transporter bokade för projektet ännu.
                       </p>
                     ) : (
@@ -618,18 +630,18 @@ export function ProjectsKmaView({
                           key={tr.id}
                           type="button"
                           onClick={() => onNavigate({ page: 'transports' })}
-                          className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left transition-colors hover:bg-slate-50"
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7]"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <CodeBadge>{tr.transportNumber}</CodeBadge>
                               <TransportStatusBadge status={tr.status} />
                             </div>
-                            <p className="mt-1 truncate text-xs text-slate-600">
+                            <p className="mt-1 truncate text-xs text-[#4B5563]">
                               {tr.vehicleName} · {formatDate(tr.plannedDate)}
                             </p>
                           </div>
-                          <span className="shrink-0 text-xs font-semibold text-slate-800 tabular-nums">
+                          <span className="shrink-0 text-xs font-medium whitespace-nowrap text-[#111827] tabular-nums">
                             {formatWeight(tr.totalWeightKg)}
                           </span>
                         </button>
@@ -637,63 +649,53 @@ export function ProjectsKmaView({
                     )}
                   </div>
                 </section>
-              </div>
 
-              {/* Linked Safety Data Sheets & PPE Materials */}
-              <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
-                <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                  <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-amber-600" />
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        Säkerhetsdatablad (SDB) &amp; Skyddskrav i artikelregistret
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Material som automatiskt utlöser KMA- &amp; PPE-kontroll vid plock
-                      </p>
-                    </div>
+                <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+                  <div className="border-b border-[#D9DDD9] px-4 py-3">
+                    <h3 className="text-[13px] font-semibold text-[#111827]">
+                      Säkerhetsdatablad (SDB) &amp; Skyddskrav
+                    </h3>
                   </div>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {safetyArticles.length === 0 ? (
-                    <p className="px-5 py-6 text-xs text-slate-500">
-                      Inga SDB/PPE-krävande artiklar registrerade.
-                    </p>
-                  ) : (
-                    safetyArticles.slice(0, 6).map((art) => (
-                      <div
-                        key={art.id}
-                        className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <CodeBadge>{art.sku}</CodeBadge>
-                          <span className="text-xs font-semibold text-slate-900">
-                            {art.name}
-                          </span>
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200">
-                            {art.ecoCertification}
-                          </span>
+                  <div className="divide-y divide-[#E8EBE8]">
+                    {safetyArticles.length === 0 ? (
+                      <p className="px-4 py-6 text-xs text-[#6B7280]">
+                        Inga SDB/PPE-krävande artiklar registrerade.
+                      </p>
+                    ) : (
+                      safetyArticles.slice(0, 5).map((art) => (
+                        <div
+                          key={art.id}
+                          className="flex items-start justify-between gap-3 px-4 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <CodeBadge>{art.sku}</CodeBadge>
+                              <span className="font-medium text-[#111827]">
+                                {art.name}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
+                            {art.requiresSafetyDataSheet && (
+                              <span className="whitespace-nowrap text-[#374151]">
+                                {formatSafetyDataSheetCode(
+                                  art.safetyDataSheetCode,
+                                )}
+                              </span>
+                            )}
+                            {art.requiresPpe && (
+                              <span className="font-semibold whitespace-nowrap text-[#B45309]">
+                                PPE
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {art.requiresSafetyDataSheet && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 font-mono text-[11px] font-medium text-orange-900 ring-1 ring-orange-200">
-                              <FileText className="h-3 w-3" />
-                              SDB: {art.safetyDataSheetCode ?? 'Krävs'}
-                            </span>
-                          )}
-                          {art.requiresPpe && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">
-                              <HardHat className="h-3 w-3" />
-                              PPE{art.recommendedPpeSku ? `: ${art.recommendedPpeSku}` : ''}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
-            </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -703,16 +705,14 @@ export function ProjectsKmaView({
         open={showAddCheck}
         onClose={() => setShowAddCheck(false)}
         title="Lägg till KMA-kontrollpunkt"
-        subtitle={
-          detail ? `${detail.code} — ${detail.name}` : undefined
-        }
+        subtitle={detail ? `${detail.code} — ${detail.name}` : undefined}
         size="md"
         footer={
           <>
             <button
               type="button"
               onClick={() => setShowAddCheck(false)}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
             >
               Avbryt
             </button>
@@ -720,9 +720,8 @@ export function ProjectsKmaView({
               type="submit"
               form="add-kma-check-form"
               disabled={submittingCheck || !newTitle.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C] disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
               {submittingCheck ? 'Sparar…' : 'Spara kontrollpunkt'}
             </button>
           </>
@@ -735,13 +734,13 @@ export function ProjectsKmaView({
         >
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Kategori
               </label>
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as KmaCategory)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-1.5 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
               >
                 <option value="Kvalitet">Kvalitet</option>
                 <option value="Miljö">Miljö</option>
@@ -749,13 +748,13 @@ export function ProjectsKmaView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Status
               </label>
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as KmaCheckStatus)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-1.5 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
               >
                 <option value="Pågår">Pågår</option>
                 <option value="Godkänd">Godkänd</option>
@@ -765,7 +764,7 @@ export function ProjectsKmaView({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Kontrollpunkt / Krav *
             </label>
             <input
@@ -774,32 +773,32 @@ export function ProjectsKmaView({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="t.ex. Verifiera BASTA-registrering för tätskikt"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-1.5 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Ansvarig
               </label>
               <input
                 type="text"
                 value={newResponsible}
                 onChange={(e) => setNewResponsible(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-1.5 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Kopplat SDB / Dokument (valfritt)
+              <label className="block text-xs font-medium text-[#374151]">
+                Kopplat SDB / Dokument
               </label>
               <input
                 type="text"
                 value={newSafetyDoc}
                 onChange={(e) => setNewSafetyDoc(e.target.value)}
                 placeholder="t.ex. SDB-TAT-04.pdf"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-1.5 font-mono text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
               />
             </div>
           </div>

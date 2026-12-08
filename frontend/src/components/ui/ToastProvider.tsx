@@ -46,9 +46,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const notify = useCallback(
-    ({ title, description, variant = 'info', durationMs = 5000 }: ToastInput) => {
+    ({ title, description, variant = 'info', durationMs = 4500 }: ToastInput) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      setToasts((prev) => [...prev.slice(-4), { id, title, description, variant }])
+      setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }])
       window.setTimeout(() => {
         dismiss(id)
       }, durationMs)
@@ -62,9 +62,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       success: (title, description) =>
         notify({ title, description, variant: 'success' }),
       warning: (title, description) =>
-        notify({ title, description, variant: 'warning', durationMs: 6500 }),
+        notify({ title, description, variant: 'warning', durationMs: 6000 }),
       error: (title, description) =>
-        notify({ title, description, variant: 'error', durationMs: 7500 }),
+        notify({ title, description, variant: 'error', durationMs: 7000 }),
       info: (title, description) =>
         notify({ title, description, variant: 'info' }),
     }),
@@ -76,51 +76,45 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="no-print pointer-events-none fixed right-5 bottom-5 z-50 flex w-full max-w-sm flex-col gap-2.5"
+        className="no-print pointer-events-none fixed bottom-5 left-4 z-50 flex w-full max-w-sm flex-col gap-2 lg:left-[244px]"
       >
         {toasts.map((toast) => {
-          const styles =
+          const config =
             toast.variant === 'success'
               ? {
-                  border: 'border-emerald-200 bg-white',
-                  accent: 'bg-emerald-600',
-                  icon: <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />,
+                  bar: 'bg-[#134E4A]',
+                  icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-[#134E4A]" />,
                 }
               : toast.variant === 'warning'
                 ? {
-                    border: 'border-amber-200 bg-white',
-                    accent: 'bg-amber-500',
-                    icon: <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />,
+                    bar: 'bg-[#B45309]',
+                    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" />,
                   }
                 : toast.variant === 'error'
                   ? {
-                      border: 'border-red-200 bg-white',
-                      accent: 'bg-red-600',
-                      icon: <XCircle className="h-5 w-5 shrink-0 text-red-600" />,
+                      bar: 'bg-[#B91C1C]',
+                      icon: <XCircle className="h-4 w-4 shrink-0 text-[#B91C1C]" />,
                     }
                   : {
-                      border: 'border-blue-200 bg-white',
-                      accent: 'bg-blue-600',
-                      icon: <Info className="h-5 w-5 shrink-0 text-blue-600" />,
+                      bar: 'bg-[#374151]',
+                      icon: <Info className="h-4 w-4 shrink-0 text-[#374151]" />,
                     }
 
           return (
             <div
               key={toast.id}
               role="status"
-              className={`pointer-events-auto relative overflow-hidden rounded-xl border ${styles.border} p-3.5 pl-4 shadow-lg ring-1 ring-slate-900/5 transition-all`}
+              className="pointer-events-auto relative overflow-hidden rounded-[6px] border border-[#CFD5D2] bg-white px-3.5 py-3 pl-4 shadow-md"
             >
-              <div
-                className={`absolute inset-y-0 left-0 w-1 ${styles.accent}`}
-              />
-              <div className="flex items-start gap-3">
-                {styles.icon}
+              <div className={`absolute inset-y-0 left-0 w-[3px] ${config.bar}`} />
+              <div className="flex items-start gap-2.5">
+                <div className="mt-0.5">{config.icon}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-xs font-semibold text-[#111827]">
                     {toast.title}
                   </p>
                   {toast.description && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#4B5563]">
                       {toast.description}
                     </p>
                   )}
@@ -129,9 +123,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => dismiss(toast.id)}
                   aria-label="Stäng notis"
-                  className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  className="rounded p-0.5 text-[#9CA3AF] transition-colors hover:bg-[#F3F4F2] hover:text-[#374151]"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>

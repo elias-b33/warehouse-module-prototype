@@ -1,6 +1,8 @@
 import type {
   AccessoryRuleDto,
   AccessoryRuleQueryParams,
+  AiConfigResponseDto,
+  AiConnectionTestResultDto,
   AiReviewResultDto,
   ApplyFindingRequest,
   ArticleDto,
@@ -37,6 +39,7 @@ import type {
   StockMovementQueryParams,
   TransportOrderDto,
   TransportQueryParams,
+  UpdateAiConfigRequest,
   UpdateArticleRequest,
   UpdatePicklistItemRequest,
   UpdatePicklistStatusRequest,
@@ -342,4 +345,19 @@ export const api = {
         method: 'POST',
       },
     ),
+
+  // Pluggable EU / Local AI Configuration
+  getAiConfig: () =>
+    request<AiConfigResponseDto>('/api/integrations/ai-config'),
+
+  updateAiConfig: (body: UpdateAiConfigRequest) =>
+    request<AiConfigResponseDto>('/api/integrations/ai-config', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  testAiConfig: () =>
+    request<AiConnectionTestResultDto>('/api/integrations/ai-config/test', {
+      method: 'POST',
+    }),
 }

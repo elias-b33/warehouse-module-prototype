@@ -321,12 +321,15 @@ public class DeterministicPicklistAnalyzer
                 if (!specificSdbApproved && (!hasApprovedSdbCheck || project.KmaStatus == KmaStatus.ÅtgärdKrävs))
                 {
                     var sdbCode = article.SafetyDataSheetCode ?? "SDB";
+                    var kmaStatusLabel = project.KmaStatus == KmaStatus.ÅtgärdKrävs
+                        ? "Åtgärd krävs"
+                        : project.KmaStatus.ToString();
                     AddCandidate(new AiFindingCandidate(
                         FindingSeverity.Varning,
                         FindingCategory.KmaSäkerhet,
                         FindingSource.Regelmotor,
                         $"Säkerhetsdatablad ({sdbCode}) ej verifierat i projektets KMA",
-                        $"{article.Name} kräver godkänt säkerhetsdatablad ({sdbCode}) på arbetsplatsen. Projekt {project.Code} saknar godkänd SDB-kontrollpunkt (nuvarande KMA-status: {project.KmaStatus}). Bifoga och godkänn SDB i KMA-modulen.",
+                        $"{article.Name} kräver godkänt säkerhetsdatablad ({sdbCode}) på arbetsplatsen. Projekt {project.Code} saknar godkänd SDB-kontrollpunkt (nuvarande KMA-status: {kmaStatusLabel}). Bifoga och godkänn SDB i KMA-modulen.",
                         SuggestedActionType.INFO_ONLY,
                         article.Id,
                         null,

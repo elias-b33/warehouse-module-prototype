@@ -66,7 +66,7 @@ public partial class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
         if (!config.IsLiveLlmEnabled)
         {
             var reason = config.PresetId == AiRuntimeConfigurationStore.PresetLocalHybrid
-                ? "Kör 100 % lokalt utan extern AI-tjänst. Välj Mistral AI (EU), Ollama (lokal) eller Azure OpenAI under Integrationer för att aktivera Live LLM."
+                ? "Kör 100 % lokalt utan extern AI-tjänst. Konfigurera Mistral AI (EU), lokal Ollama eller Azure OpenAI för att aktivera kompletterande LLM-granskning."
                 : $"{config.ProviderName} vald men saknar {(config.RequiresApiKey && string.IsNullOrWhiteSpace(config.ApiKey) ? "API-nyckel" : "Base URL")} — kör deterministisk hybridmotor som fallback.";
 
             return new AiProviderStatusInfo(

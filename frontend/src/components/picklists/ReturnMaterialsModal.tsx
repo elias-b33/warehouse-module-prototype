@@ -4,11 +4,7 @@ import { Modal } from '../ui/Modal'
 import { CodeBadge } from '../ui/StatusBadge'
 import { useToast } from '../ui/ToastProvider'
 import { api } from '../../lib/api'
-import {
-  formatNumber,
-  formatSek,
-  getErrorMessage,
-} from '../../lib/format'
+import { formatNumber, formatSek, getErrorMessage } from '../../lib/format'
 import type {
   PicklistDetailDto,
   ReturnMaterialsResponseDto,
@@ -102,8 +98,8 @@ export function ReturnMaterialsModal({
         items,
       })
       toast.success(
-        `Retur registrerad — ${formatSek(result.creditedAmountSek)} krediterat till projektet`,
-        `Lagersaldo återfört och kreditverifikation köad till ${result.syncLog.systemName}.`,
+        `Retur registrerad — ${formatSek(result.creditedAmountSek)} krediterat`,
+        `Saldo återfört och kreditverifikation köad till ${result.syncLog.systemName}.`,
       )
       onReturned(result)
       onClose()
@@ -118,18 +114,21 @@ export function ReturnMaterialsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Registrera retur från byggarbetsplats"
+      title="Registrera retur från arbetsplats"
       subtitle={`${picklist.picklistNumber} · ${picklist.project.code} ${picklist.project.name}`}
       size="xl"
       footer={
         <>
-          <div className="mr-auto text-xs font-semibold text-emerald-800 tabular-nums">
-            Preliminär kreditering: {formatSek(summary.totalCredit)}
+          <div className="mr-auto text-xs font-medium text-[#374151] tabular-nums">
+            Preliminär kreditering:{' '}
+            <strong className="text-[#134E4A]">
+              {formatSek(summary.totalCredit)}
+            </strong>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
           >
             Avbryt
           </button>
@@ -137,11 +136,11 @@ export function ReturnMaterialsModal({
             type="submit"
             form="return-materials-form"
             disabled={submitting || summary.activeLines === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C] disabled:opacity-50"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             {submitting
-              ? 'Registrerar retur…'
+              ? 'Registrerar…'
               : `Bekräfta retur (${formatSek(summary.totalCredit)})`}
           </button>
         </>
@@ -153,48 +152,57 @@ export function ReturnMaterialsModal({
         className="space-y-4"
       >
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-medium text-[#374151]">
             Returorsak
           </label>
           <input
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+            className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-1.5 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
           />
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-hidden rounded-[5px] border border-[#D9DDD9]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+            <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
               <tr>
-                <th className="px-3.5 py-2.5">Artikel</th>
-                <th className="px-3.5 py-2.5 text-right">Levererat</th>
-                <th className="px-3.5 py-2.5 text-right">Tidigare retur</th>
-                <th className="px-3.5 py-2.5 text-right">Max retur</th>
-                <th className="px-3.5 py-2.5 text-right">Returnera nu</th>
-                <th className="px-3.5 py-2.5">Skick / Notering</th>
+                <th className="px-3 py-2">Artikel</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">
+                  Levererat
+                </th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">
+                  Tidigare retur
+                </th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">
+                  Max retur
+                </th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">
+                  Returnera nu
+                </th>
+                <th className="min-w-[160px] px-3 py-2">Notering</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E8EBE8]">
               {eligibleItems.map(({ item, maxReturnable }) => {
                 const raw = returnQuantities[item.id] ?? ''
                 const numeric = Number(raw)
-                const invalid = raw !== '' && (numeric < 0 || numeric > maxReturnable)
+                const invalid =
+                  raw !== '' && (numeric < 0 || numeric > maxReturnable)
                 return (
                   <tr key={item.id}>
-                    <td className="px-3.5 py-2.5">
-                      <div className="flex items-center gap-1.5">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
                         <CodeBadge>{item.articleSku}</CodeBadge>
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-[#111827]">
                           {item.articleName}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                      <p className="mt-0.5 text-[11px] text-[#6B7280] tabular-nums">
                         {formatSek(item.unitPriceSnapshotSek)} / {item.unit}
                       </p>
                     </td>
-                    <td className="px-3.5 py-2.5 text-right tabular-nums">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
                       {formatNumber(
                         item.pickedQuantity > 0
                           ? item.pickedQuantity
@@ -202,13 +210,13 @@ export function ReturnMaterialsModal({
                       )}{' '}
                       {item.unit}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right tabular-nums text-slate-500">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap text-[#6B7280] tabular-nums">
                       {formatNumber(item.returnedQuantity)} {item.unit}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-semibold tabular-nums text-slate-800">
+                    <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap text-[#111827] tabular-nums">
                       {formatNumber(maxReturnable)} {item.unit}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-right">
                       <input
                         type="number"
                         min="0"
@@ -223,14 +231,14 @@ export function ReturnMaterialsModal({
                           }))
                         }
                         placeholder="0"
-                        className={`w-20 rounded-lg border px-2.5 py-1.5 text-right text-xs font-semibold tabular-nums focus:outline-none disabled:bg-slate-100 ${
+                        className={`w-20 rounded-[5px] border px-2 py-1 text-right text-xs font-medium tabular-nums focus:outline-none disabled:bg-[#F3F4F2] ${
                           invalid
-                            ? 'border-red-500 bg-red-50 text-red-700'
-                            : 'border-slate-300 bg-white text-slate-900 focus:border-emerald-500'
+                            ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]'
+                            : 'border-[#CFD5D2] bg-white text-[#111827] focus:border-[#134E4A]'
                         }`}
                       />
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-3 py-2.5">
                       <input
                         type="text"
                         disabled={maxReturnable <= 0}
@@ -241,8 +249,8 @@ export function ReturnMaterialsModal({
                             [item.id]: e.target.value,
                           }))
                         }
-                        placeholder="t.ex. Obruten förpackning"
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:border-amber-500 focus:outline-none disabled:bg-slate-100"
+                        placeholder="t.ex. Obruten förp."
+                        className="w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-1 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none disabled:bg-[#F3F4F2]"
                       />
                     </td>
                   </tr>

@@ -50,6 +50,13 @@ const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
   year: 'numeric',
 })
 
+const shortDateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 const dateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
   day: 'numeric',
   month: 'short',
@@ -59,10 +66,19 @@ const dateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
 })
 
 export function formatSek(amount: number): string {
-  return `${sekFormatter.format(Math.round(amount))} kr`
+  const rounded = Math.round(amount)
+  if (Object.is(rounded, -0) || rounded === 0) return '0 kr'
+  return `${sekFormatter.format(rounded)} kr`
+}
+
+export function formatCreditSek(amount: number): string {
+  const positive = Math.round(Math.abs(amount))
+  if (positive === 0) return '0 kr'
+  return `-${sekFormatter.format(positive)} kr`
 }
 
 export function formatSekPrecise(amount: number): string {
+  if (Math.abs(amount) < 0.005) return '0 kr'
   if (Number.isInteger(amount)) {
     return `${sekFormatter.format(amount)} kr`
   }
@@ -70,6 +86,7 @@ export function formatSekPrecise(amount: number): string {
 }
 
 export function formatNumber(value: number, maxDecimals = 2): string {
+  if (Object.is(value, -0)) value = 0
   if (maxDecimals === 1) return oneDecimalFormatter.format(value)
   if (maxDecimals === 0) return sekFormatter.format(Math.round(value))
   return decimalFormatter.format(value)
@@ -97,12 +114,114 @@ export function formatDateTime(iso: string | null | undefined): string {
   return dateTimeFormatter.format(date)
 }
 
+export function formatShortDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return shortDateTimeFormatter.format(date)
+}
+
 export function toDateInputValue(iso?: string | null): string {
   const date = iso ? new Date(iso) : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
   if (Number.isNaN(date.getTime())) {
     return new Date().toISOString().slice(0, 10)
   }
   return date.toISOString().slice(0, 10)
+}
+
+export function pluralizeSv(
+  count: number,
+  singular: string,
+  plural: string,
+): string {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
+export function formatSafetyDataSheetCode(
+  code: string | null | undefined,
+): string {
+  const trimmed = code?.trim()
+  if (!trimmed) return 'SDB'
+  return trimmed.toUpperCase().startsWith('SDB') ? trimmed : `SDB ${trimmed}`
+}
+
+const EVENT_TYPE_LABELS: Record<string, string> = {
+  MaterialReturnCredit: 'Returkreditering',
+  MaterialReturn: 'Materialretur',
+  ReturnCreditVoucher: 'Returkreditering',
+  TransportBooked: 'Transport bokad',
+  TransportBooking: 'Transport bokad',
+  TransportBookingDispatch: 'Transportbokning',
+  TransportDispatched: 'Transport påbörjad',
+  TransportDelivered: 'Transport levererad',
+  TransportStatusUpdated: 'Transportstatus uppdaterad',
+  PicklistAiReview: 'AI-granskning',
+  HybridAiReview: 'Hybrid AI-granskning',
+  AiReviewCompleted: 'AI-granskning slutförd',
+  DeliverySignedKma: 'Leveranskvittens (KMA)',
+  MaterialDeliveredKma: 'Materialleverans (KMA)',
+  PicklistDispatched: 'Utlastning bokförd',
+  PicklistApproved: 'Plocklista godkänd',
+  PicklistCreated: 'Plocklista skapad',
+  PicklistPacked: 'Plocklista packad',
+  PicklistDelivered: 'Plocklista levererad',
+  EconomySync: 'Ekonomisynk',
+  ProjectEconomySync: 'Projektkostnadssynk',
+  ManualEconomySync: 'Manuell ekonomisynk',
+  VoucherBooked: 'Verifikation bokförd',
+  SimulatedFailure: 'Simulerad driftstörning',
+  SimulatedOutage: 'Simulerad driftstörning',
+  StockReserved: 'Lagerreservation',
+  StockRestocked: 'Inleverans till lager',
+  KmaCheckUpdated: 'KMA-kontroll uppdaterad',
+  KmaCheckCreated: 'Ny KMA-kontroll',
+  KmaStatusUpdated: 'KMA-status uppdaterad',
+  AiConfigUpdated: 'AI-konfiguration uppdaterad',
+}
+
+export function formatEventType(raw: string): string {
+  if (!raw) return 'Händelse'
+  const direct = EVENT_TYPE_LABELS[raw]
+  if (direct) return direct
+
+  const normalizedKey = Object.keys(EVENT_TYPE_LABELS).find(
+    (k) => k.toLowerCase() === raw.toLowerCase(),
+  )
+  if (normalizedKey) return EVENT_TYPE_LABELS[normalizedKey]
+
+  return raw
+    .replace(/([a-zåäö])([A-ZÅÄÖ])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+}
+
+const RAW_TOKEN_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\bÅtgärdKrävs\b/g, 'Åtgärd krävs'],
+  [/\bAtgardKravs\b/g, 'Åtgärd krävs'],
+  [/\bAiGranskad\b/g, 'AI-granskad'],
+  [/\bUnderPlock\b/g, 'Under plock'],
+  [/\bUnderTransport\b/g, 'Under transport'],
+  [/\bSaknatTillbehör\b/g, 'Saknat tillbehör'],
+  [/\bKmaSäkerhet\b/g, 'KMA & Säkerhet'],
+  [/\bEjGranskad\b/g, 'Ej granskad'],
+  [/\bAvvikelserHittade\b/g, 'Avvikelser hittade'],
+  [/\bMarkAnlaggning\b/g, 'Mark & Anläggning'],
+  [/\bObligatorisktTillbehör\b/g, 'Obligatoriskt tillbehör'],
+  [/\bRekommenderatTillbehör\b/g, 'Rekommenderat tillbehör'],
+]
+
+export function humanizeSwedishText(text: string): string {
+  if (!text) return ''
+  let out = text
+  for (const [pattern, replacement] of RAW_TOKEN_REPLACEMENTS) {
+    out = out.replace(pattern, replacement)
+  }
+  for (const [rawKey, label] of Object.entries(EVENT_TYPE_LABELS)) {
+    if (out.includes(rawKey)) {
+      out = out.split(rawKey).join(label)
+    }
+  }
+  return out
 }
 
 export function formatJsonPretty(raw: string): string {
@@ -179,6 +298,16 @@ export const PICKLIST_STATUS_LABELS: Record<PicklistStatus, string> = {
   Levererad: 'Levererad',
 }
 
+export const PICKLIST_STEPPER_SHORT_LABELS: Record<PicklistStatus, string> = {
+  Utkast: 'Utkast',
+  AiGranskad: 'AI-granskad',
+  Godkänd: 'Godkänd',
+  UnderPlock: 'Plock',
+  Packad: 'Packad',
+  Skickad: 'Skickad',
+  Levererad: 'Levererad',
+}
+
 export const PICKLIST_WORKFLOW_STEPS: PicklistStatus[] = [
   'Utkast',
   'AiGranskad',
@@ -191,7 +320,7 @@ export const PICKLIST_WORKFLOW_STEPS: PicklistStatus[] = [
 
 export const AI_REVIEW_STATUS_LABELS: Record<AiReviewStatus, string> = {
   EjGranskad: 'Ej granskad',
-  AvvikelserHittade: 'Avvikelser hittade',
+  AvvikelserHittade: 'Avvikelser',
   Godkänd: 'AI-godkänd',
 }
 

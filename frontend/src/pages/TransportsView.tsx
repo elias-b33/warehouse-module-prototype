@@ -1,17 +1,13 @@
 import {
-  AlertTriangle,
-  Calendar,
   CheckCircle2,
   FileText,
-  MapPin,
   PenTool,
   Plus,
   Printer,
-  Scale,
   Truck,
-  User,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Drawer } from '../components/ui/Drawer'
 import { Modal } from '../components/ui/Modal'
 import {
   EmptyState,
@@ -32,8 +28,10 @@ import {
   formatDateTime,
   formatNumber,
   formatPercent,
+  formatSafetyDataSheetCode,
   formatWeight,
   getErrorMessage,
+  pluralizeSv,
   toDateInputValue,
 } from '../lib/format'
 import type {
@@ -74,12 +72,10 @@ export function TransportsView({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Filters
   const [statusFilter, setStatusFilter] = useState<TransportStatus | ''>('')
   const [projectFilter, setProjectFilter] = useState<number | ''>('')
 
-  // Book Transport Modal
-  const [showBookModal, setShowBookModal] = useState(false)
+  const [showBookDrawer, setShowBookDrawer] = useState(false)
   const [bookPicklistId, setBookPicklistId] = useState<number>(0)
   const [vehicleName, setVehicleName] = useState(VEHICLE_PRESETS[1].name)
   const [vehicleMaxWeight, setVehicleMaxWeight] = useState(
@@ -90,7 +86,6 @@ export function TransportsView({
   const [deliveryAddress, setDeliveryAddress] = useState('')
   const [bookingBusy, setBookingBusy] = useState(false)
 
-  // Delivery Receipt Modal
   const [signTarget, setSignTarget] = useState<TransportOrderDto | null>(null)
   const [recipientSignature, setRecipientSignature] = useState('')
   const [deliveryNote, setDeliveryNote] = useState(
@@ -98,7 +93,6 @@ export function TransportsView({
   )
   const [updatingId, setUpdatingId] = useState<number | null>(null)
 
-  // Printable Följesedel Modal
   const [waybillTransport, setWaybillTransport] =
     useState<TransportOrderDto | null>(null)
   const [waybillPicklist, setWaybillPicklist] =
@@ -143,7 +137,6 @@ export function TransportsView({
     [picklists],
   )
 
-  // Auto-open book modal if navigated from a packed picklist
   useEffect(() => {
     if (initialBookPicklistId && picklists.length > 0) {
       setBookPicklistId(initialBookPicklistId)
@@ -152,7 +145,7 @@ export function TransportsView({
         const proj = projects.find((pr) => pr.id === match.projectId)
         if (proj) setDeliveryAddress(proj.siteAddress)
       }
-      setShowBookModal(true)
+      setShowBookDrawer(true)
       onConsumedBookTrigger?.()
     }
   }, [initialBookPicklistId, picklists, projects, onConsumedBookTrigger])
@@ -162,7 +155,7 @@ export function TransportsView({
     [picklists, bookPicklistId],
   )
 
-  const openBookModal = () => {
+  const openBookDrawer = () => {
     const preferred =
       bookablePicklists.find((p) => p.status === 'Packad') ??
       bookablePicklists[0] ??
@@ -172,7 +165,7 @@ export function TransportsView({
       const proj = projects.find((pr) => pr.id === preferred.projectId)
       setDeliveryAddress(proj?.siteAddress ?? '')
     }
-    setShowBookModal(true)
+    setShowBookDrawer(true)
   }
 
   const handleBookTransport = async (e: React.FormEvent) => {
@@ -190,9 +183,9 @@ export function TransportsView({
       })
       toast.success(
         `Transport ${created.transportNumber} bokad`,
-        `${created.vehicleName} · Lastvikt ${formatWeight(created.totalWeightKg)} (${formatPercent(created.weightUtilizationPercent)}).`,
+        `${created.vehicleName} · ${formatWeight(created.totalWeightKg)} (${formatPercent(created.weightUtilizationPercent)}).`,
       )
-      setShowBookModal(false)
+      setShowBookDrawer(false)
       await loadData()
       onDataMutated()
     } catch (err) {
@@ -213,8 +206,8 @@ export function TransportsView({
         performedBy: operatorName,
       })
       toast.success(
-        `Transport ${updated.transportNumber} → ${TRANSPORT_STATUS_LABELS[updated.status]}`,
-        `${updated.vehicleName} uppdaterad.`,
+        `${updated.transportNumber} → ${TRANSPORT_STATUS_LABELS[updated.status]}`,
+        updated.vehicleName,
       )
       await loadData()
       onDataMutated()
@@ -265,6 +258,13 @@ export function TransportsView({
     }
   }
 
+  const summary = useMemo(() => {
+    const active = transports.filter((t) => t.status !== 'Levererad').length
+    const delivered = transports.filter((t) => t.status === 'Levererad').length
+    const totalKg = transports.reduce((s, t) => s + t.totalWeightKg, 0)
+    return { active, delivered, totalKg }
+  }, [transports])
+
   if (loading && transports.length === 0) {
     return <PageSkeleton />
   }
@@ -273,6 +273,7 @@ export function TransportsView({
   const previewWeight = selectedBookPicklist?.totalWeightKg ?? 0
   const previewPct = Math.round((previewWeight / previewMaxWeight) * 1000) / 10
   const previewOverweight = previewWeight > previewMaxWeight
+  const isWaybillDelivered = waybillTransport?.status === 'Levererad'
 
   return (
     <div className="space-y-5">
@@ -284,17 +285,17 @@ export function TransportsView({
         />
       )}
 
-      {/* Filter & Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+      {/* Flush Filter & Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={statusFilter}
             onChange={(e) =>
               setStatusFilter(e.target.value as TransportStatus | '')
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
+            className="h-8 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-medium text-[#374151] focus:border-[#134E4A] focus:outline-none"
           >
-            <option value="">Alla transportstatusar</option>
+            <option value="">Alla statusar</option>
             <option value="Planerad">Planerad</option>
             <option value="Lastad">Lastad</option>
             <option value="UnderTransport">Under transport</option>
@@ -306,7 +307,7 @@ export function TransportsView({
             onChange={(e) =>
               setProjectFilter(e.target.value ? Number(e.target.value) : '')
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-amber-500 focus:outline-none"
+            className="h-8 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-medium text-[#374151] focus:border-[#134E4A] focus:outline-none"
           >
             <option value="">Alla projekt</option>
             {projects.map((p) => (
@@ -315,205 +316,222 @@ export function TransportsView({
               </option>
             ))}
           </select>
+
+          <span className="hidden text-xs text-[#6B7280] tabular-nums md:inline">
+            {pluralizeSv(summary.active, 'aktiv', 'aktiva')} ·{' '}
+            {pluralizeSv(summary.delivered, 'levererad', 'levererade')} ·{' '}
+            {formatWeight(summary.totalKg)} totalt
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={openBookModal}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700"
+          onClick={openBookDrawer}
+          className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C]"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           Boka transport
         </button>
       </div>
 
-      {/* Transport Cards */}
+      {/* Dense Enterprise Logistics Table */}
       {transports.length === 0 ? (
         <EmptyState
-          icon={<Truck className="h-5 w-5" />}
+          icon={<Truck className="h-4 w-4" />}
           title="Inga transporter hittades"
-          description="Boka en ny transport från en packad plocklista för att skapa följesedel och leveranskvittens."
+          description="Boka en transport från en packad plocklista för att generera följesedel och leveranskvittens."
           action={
             <button
               type="button"
-              onClick={openBookModal}
-              className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              onClick={openBookDrawer}
+              className="rounded-[5px] bg-[#134E4A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C]"
             >
               + Boka transport
             </button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {transports.map((tr) => {
-            const clampedPct = Math.min(100, tr.weightUtilizationPercent)
-            const barColor = tr.isOverweight
-              ? 'bg-red-600'
-              : tr.weightUtilizationPercent >= 80
-                ? 'bg-amber-500'
-                : 'bg-blue-600'
+        <div className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                <tr>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Transport</th>
+                  <th className="px-3 py-2.5">Plocklista &amp; Leverans</th>
+                  <th className="px-3 py-2.5">Fordon &amp; Chaufför</th>
+                  <th className="w-36 px-3 py-2.5 whitespace-nowrap">
+                    Kapacitet
+                  </th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Status</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
+                    Åtgärder
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E8EBE8]">
+                {transports.map((tr) => {
+                  const clampedPct = Math.min(100, tr.weightUtilizationPercent)
+                  const barColor = tr.isOverweight
+                    ? 'bg-[#B91C1C]'
+                    : tr.weightUtilizationPercent >= 85
+                      ? 'bg-[#B45309]'
+                      : 'bg-[#134E4A]'
 
-            return (
-              <article
-                key={tr.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
-              >
-                <div>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CodeBadge className="text-sm">
-                        {tr.transportNumber}
-                      </CodeBadge>
-                      <TransportStatusBadge status={tr.status} />
-                      {tr.isOverweight && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                          <AlertTriangle className="h-3 w-3" />
-                          Överlast!
-                        </span>
-                      )}
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {formatDate(tr.plannedDate)}
-                    </span>
-                  </div>
+                  return (
+                    <tr
+                      key={tr.id}
+                      className="align-top transition-colors hover:bg-[#F7F8F7]"
+                    >
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <CodeBadge>{tr.transportNumber}</CodeBadge>
+                        <p className="mt-0.5 text-[11px] text-[#6B7280] tabular-nums">
+                          {formatDate(tr.plannedDate)}
+                        </p>
+                        {tr.isOverweight && (
+                          <p className="mt-0.5 text-[10.5px] font-semibold text-[#B91C1C]">
+                            Överlast
+                          </p>
+                        )}
+                      </td>
 
-                  <div className="mt-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <CodeBadge>{tr.picklistNumber}</CodeBadge>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {tr.picklistTitle}
-                      </h3>
-                    </div>
-                    <p className="mt-1 text-xs font-medium text-slate-600">
-                      {tr.projectCode} · {tr.projectName}
-                    </p>
-                  </div>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <CodeBadge>{tr.picklistNumber}</CodeBadge>
+                          <span className="font-medium text-[#111827]">
+                            {tr.picklistTitle}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                          {tr.projectCode} · {tr.projectName}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#4B5563]">
+                          {tr.deliveryAddress}
+                        </p>
+                      </td>
 
-                  <div className="mt-3.5 grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-700 ring-1 ring-slate-200/80 sm:grid-cols-2">
-                    <div className="flex items-center gap-2">
-                      <Truck className="h-4 w-4 shrink-0 text-blue-600" />
-                      <span className="truncate font-semibold text-slate-900">
-                        {tr.vehicleName}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 shrink-0 text-slate-400" />
-                      <span>Chaufför: {tr.driverName}</span>
-                    </div>
-                    <div className="flex items-center gap-2 sm:col-span-2">
-                      <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
-                      <span>{tr.deliveryAddress}</span>
-                    </div>
-                  </div>
+                      <td className="px-3 py-2.5">
+                        <p className="font-medium text-[#111827]">
+                          {tr.vehicleName}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                          Chaufför: {tr.driverName}
+                        </p>
+                        {tr.recipientSignature && (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#134E4A]">
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                            Kvitterad: {tr.recipientSignature} (
+                            {formatDateTime(tr.deliveredAt)})
+                          </p>
+                        )}
+                      </td>
 
-                  {/* Vehicle Weight Capacity Bar */}
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-xs tabular-nums">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                        <Scale className="h-3.5 w-3.5 text-slate-500" />
-                        Fordonskapacitet (lastvikt)
-                      </span>
-                      <span
-                        className={`font-bold ${
-                          tr.isOverweight ? 'text-red-600' : 'text-slate-900'
-                        }`}
-                      >
-                        {formatWeight(tr.totalWeightKg)} /{' '}
-                        {formatWeight(tr.vehicleMaxWeightKg)} (
-                        {formatPercent(tr.weightUtilizationPercent)})
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full transition-all ${barColor}`}
-                        style={{ width: `${clampedPct}%` }}
-                      />
-                    </div>
-                  </div>
+                      <td className="w-36 px-3 py-2.5 tabular-nums">
+                        <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+                          <span
+                            className={`font-medium ${
+                              tr.isOverweight
+                                ? 'text-[#B91C1C]'
+                                : 'text-[#111827]'
+                            }`}
+                          >
+                            {formatWeight(tr.totalWeightKg)}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#6B7280]">
+                            {formatPercent(tr.weightUtilizationPercent)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8E5]">
+                          <div
+                            className={`h-full ${barColor}`}
+                            style={{ width: `${Math.max(3, clampedPct)}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[10.5px] whitespace-nowrap text-[#6B7280]">
+                          Max {formatWeight(tr.vehicleMaxWeightKg)}
+                        </p>
+                      </td>
 
-                  {tr.recipientSignature && (
-                    <div className="mt-3.5 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-950">
-                      <span className="inline-flex items-center gap-1.5 font-semibold">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                        Kvitterad av: {tr.recipientSignature}
-                      </span>
-                      <span className="text-[11px] text-emerald-800">
-                        {formatDateTime(tr.deliveredAt)}
-                      </span>
-                    </div>
-                  )}
-                </div>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <TransportStatusBadge status={tr.status} />
+                      </td>
 
-                {/* Card Actions */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-                  <button
-                    type="button"
-                    onClick={() => void openWaybill(tr)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-slate-500" />
-                    Följesedel
-                  </button>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void openWaybill(tr)}
+                            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[#CFD5D2] bg-white px-2 text-[11px] font-medium whitespace-nowrap text-[#374151] hover:bg-[#F3F4F2]"
+                          >
+                            <FileText className="h-3 w-3 text-[#6B7280]" />
+                            Följesedel
+                          </button>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {tr.status === 'Planerad' && (
-                      <button
-                        type="button"
-                        disabled={updatingId === tr.id}
-                        onClick={() => void handleQuickStatus(tr, 'Lastad')}
-                        className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-                      >
-                        Markera lastad
-                      </button>
-                    )}
-                    {tr.status === 'Lastad' && (
-                      <button
-                        type="button"
-                        disabled={updatingId === tr.id}
-                        onClick={() =>
-                          void handleQuickStatus(tr, 'UnderTransport')
-                        }
-                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                      >
-                        Starta transport
-                      </button>
-                    )}
-                    {tr.status !== 'Levererad' && (
-                      <button
-                        type="button"
-                        disabled={updatingId === tr.id}
-                        onClick={() => {
-                          setSignTarget(tr)
-                          setRecipientSignature(`${operatorName} (Platschef)`)
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        <PenTool className="h-3.5 w-3.5" />
-                        Kvittera leverans
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+                          {tr.status === 'Planerad' && (
+                            <button
+                              type="button"
+                              disabled={updatingId === tr.id}
+                              onClick={() =>
+                                void handleQuickStatus(tr, 'Lastad')
+                              }
+                              className="inline-flex h-7 items-center rounded-[4px] border border-[#CFD5D2] bg-white px-2 text-[11px] font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2] disabled:opacity-50"
+                            >
+                              Lastad
+                            </button>
+                          )}
+
+                          {tr.status === 'Lastad' && (
+                            <button
+                              type="button"
+                              disabled={updatingId === tr.id}
+                              onClick={() =>
+                                void handleQuickStatus(tr, 'UnderTransport')
+                              }
+                              className="inline-flex h-7 items-center rounded-[4px] border border-[#CFD5D2] bg-white px-2 text-[11px] font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2] disabled:opacity-50"
+                            >
+                              Starta
+                            </button>
+                          )}
+
+                          {tr.status !== 'Levererad' && (
+                            <button
+                              type="button"
+                              disabled={updatingId === tr.id}
+                              onClick={() => {
+                                setSignTarget(tr)
+                                setRecipientSignature(
+                                  `${operatorName} (Platschef)`,
+                                )
+                              }}
+                              className="inline-flex h-7 items-center gap-1 rounded-[4px] bg-[#134E4A] px-2.5 text-[11px] font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+                            >
+                              <PenTool className="h-3 w-3" />
+                              Kvittera
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* Book Transport Modal */}
-      <Modal
-        open={showBookModal}
-        onClose={() => setShowBookModal(false)}
-        title="Boka ny transport"
-        subtitle="Välj packad plocklista och fordon med automatisk maxlastkontroll"
+      {/* Book Transport Drawer */}
+      <Drawer
+        open={showBookDrawer}
+        onClose={() => setShowBookDrawer(false)}
+        title="Boka transport"
+        subtitle="Välj plocklista och fordon med automatisk maxlastkontroll"
         size="lg"
         footer={
           <>
             <button
               type="button"
-              onClick={() => setShowBookModal(false)}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              onClick={() => setShowBookDrawer(false)}
+              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
             >
               Avbryt
             </button>
@@ -521,10 +539,10 @@ export function TransportsView({
               type="submit"
               form="book-transport-form"
               disabled={bookingBusy || !bookPicklistId}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C] disabled:opacity-50"
             >
-              <Truck className="h-4 w-4" />
-              {bookingBusy ? 'Bokar transport…' : 'Bekräfta bokning'}
+              <Truck className="h-3.5 w-3.5" />
+              {bookingBusy ? 'Bokar…' : 'Bekräfta bokning'}
             </button>
           </>
         }
@@ -535,7 +553,7 @@ export function TransportsView({
           className="space-y-4"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Plocklista *
             </label>
             <select
@@ -550,7 +568,7 @@ export function TransportsView({
                   if (proj) setDeliveryAddress(proj.siteAddress)
                 }
               }}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
             >
               <option value={0}>Välj plocklista…</option>
               {picklists.map((pl) => (
@@ -563,11 +581,8 @@ export function TransportsView({
             </select>
           </div>
 
-          {/* Preset Vehicles */}
           <div>
-            <p className="text-xs font-semibold text-slate-700">
-              Snabbval fordon
-            </p>
+            <p className="text-xs font-medium text-[#374151]">Snabbval fordon</p>
             <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {VEHICLE_PRESETS.map((preset) => (
                 <button
@@ -577,15 +592,15 @@ export function TransportsView({
                     setVehicleName(preset.name)
                     setVehicleMaxWeight(String(preset.maxWeightKg))
                   }}
-                  className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                  className={`rounded-[5px] border px-3 py-2 text-left text-xs transition-colors ${
                     vehicleName === preset.name
-                      ? 'border-blue-500 bg-blue-50 text-blue-950'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#134E4A] bg-[#134E4A]/[0.06] text-[#0F3F3C]'
+                      : 'border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F7F8F7]'
                   }`}
                 >
-                  <p className="font-semibold">{preset.name}</p>
-                  <p className="text-[11px] text-slate-500 tabular-nums">
-                    Maxlast: {formatWeight(preset.maxWeightKg)}
+                  <p className="font-medium">{preset.name}</p>
+                  <p className="text-[11px] text-[#6B7280] tabular-nums">
+                    Maxlast {formatWeight(preset.maxWeightKg)}
                   </p>
                 </button>
               ))}
@@ -594,7 +609,7 @@ export function TransportsView({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Fordon / Reg.nr *
               </label>
               <input
@@ -602,11 +617,11 @@ export function TransportsView({
                 required
                 value={vehicleName}
                 onChange={(e) => setVehicleName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs focus:border-[#134E4A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Maxlast (kg) *
               </label>
               <input
@@ -616,43 +631,42 @@ export function TransportsView({
                 step="any"
                 value={vehicleMaxWeight}
                 onChange={(e) => setVehicleMaxWeight(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold tabular-nums focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs font-medium tabular-nums focus:border-[#134E4A] focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Live Weight Capacity Preview */}
           {selectedBookPicklist && (
             <div
-              className={`rounded-xl border p-3.5 ${
+              className={`rounded-[5px] border p-3 ${
                 previewOverweight
-                  ? 'border-red-300 bg-red-50 text-red-950'
-                  : 'border-slate-200 bg-slate-50 text-slate-800'
+                  ? 'border-[#E5B8B8] bg-[#FEF2F2] text-[#7F1D1D]'
+                  : 'border-[#D9DDD9] bg-[#F7F8F7] text-[#374151]'
               }`}
             >
-              <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
-                <span>Beräknad lastbeläggning</span>
+              <div className="flex items-center justify-between text-xs font-medium tabular-nums">
+                <span>Lastbeläggning</span>
                 <span>
                   {formatWeight(previewWeight)} /{' '}
                   {formatWeight(previewMaxWeight)} ({formatPercent(previewPct)})
                 </span>
               </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-slate-200">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8E5]">
                 <div
-                  className={`h-full rounded-full ${
+                  className={`h-full ${
                     previewOverweight
-                      ? 'bg-red-600'
-                      : previewPct >= 80
-                        ? 'bg-amber-500'
-                        : 'bg-blue-600'
+                      ? 'bg-[#B91C1C]'
+                      : previewPct >= 85
+                        ? 'bg-[#B45309]'
+                        : 'bg-[#134E4A]'
                   }`}
                   style={{ width: `${Math.min(100, previewPct)}%` }}
                 />
               </div>
               {previewOverweight && (
-                <p className="mt-1.5 text-[11px] font-semibold text-red-700">
-                  Varning: Godsvikten överskrider fordonets maxlast. Välj ett
-                  större fordon (t.ex. Kranbil eller Scania).
+                <p className="mt-1.5 text-[11px] font-medium text-[#B91C1C]">
+                  Godsvikten överskrider fordonets maxlast. Välj ett fordon med
+                  högre lastkapacitet.
                 </p>
               )}
             </div>
@@ -660,7 +674,7 @@ export function TransportsView({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Chaufför *
               </label>
               <input
@@ -668,11 +682,11 @@ export function TransportsView({
                 required
                 value={driverName}
                 onChange={(e) => setDriverName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs focus:border-[#134E4A] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-medium text-[#374151]">
                 Planerat leveransdatum *
               </label>
               <input
@@ -680,13 +694,13 @@ export function TransportsView({
                 required
                 value={plannedDate}
                 onChange={(e) => setPlannedDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs focus:border-[#134E4A] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Leveransadress
             </label>
             <input
@@ -694,17 +708,17 @@ export function TransportsView({
               value={deliveryAddress}
               onChange={(e) => setDeliveryAddress(e.target.value)}
               placeholder="Hämtas från projekt om tomt"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs focus:border-[#134E4A] focus:outline-none"
             />
           </div>
         </form>
-      </Modal>
+      </Drawer>
 
       {/* Delivery Signature Receipt Modal */}
       <Modal
         open={signTarget !== null}
         onClose={() => setSignTarget(null)}
-        title="Kvittera leverans på arbetsplats"
+        title="Kvittera leverans"
         subtitle={
           signTarget
             ? `${signTarget.transportNumber} · ${signTarget.picklistNumber} → ${signTarget.deliveryAddress}`
@@ -716,7 +730,7 @@ export function TransportsView({
             <button
               type="button"
               onClick={() => setSignTarget(null)}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
             >
               Avbryt
             </button>
@@ -724,10 +738,10 @@ export function TransportsView({
               type="submit"
               form="sign-delivery-form"
               disabled={!recipientSignature.trim() || updatingId !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C] disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Godkänn &amp; kvittera leverans
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Godkänn &amp; kvittera
             </button>
           </>
         }
@@ -738,7 +752,7 @@ export function TransportsView({
           className="space-y-4"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Mottagarens namn / signatur *
             </label>
             <input
@@ -747,24 +761,24 @@ export function TransportsView({
               value={recipientSignature}
               onChange={(e) => setRecipientSignature(e.target.value)}
               placeholder="t.ex. Johan Lindqvist (Platschef)"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium focus:border-emerald-500 focus:outline-none"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs font-medium focus:border-[#134E4A] focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-medium text-[#374151]">
               Leveransnotering / Skadekontroll
             </label>
             <textarea
               rows={2}
               value={deliveryNote}
               onChange={(e) => setDeliveryNote(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs focus:border-[#134E4A] focus:outline-none"
             />
           </div>
         </form>
       </Modal>
 
-      {/* Printable Följesedel (Waybill) Modal */}
+      {/* Printable Följesedel Modal */}
       <Modal
         open={waybillTransport !== null}
         onClose={() => {
@@ -774,7 +788,7 @@ export function TransportsView({
         title="Följesedel & KMA-leveransunderlag"
         subtitle={
           waybillTransport
-            ? `${waybillTransport.transportNumber} · Plocklista ${waybillTransport.picklistNumber}`
+            ? `${waybillTransport.transportNumber} · ${waybillTransport.picklistNumber}`
             : undefined
         }
         size="xl"
@@ -787,131 +801,161 @@ export function TransportsView({
                 setWaybillTransport(null)
                 setWaybillPicklist(null)
               }}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
             >
               Stäng
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C]"
             >
-              <Printer className="h-4 w-4" />
+              <Printer className="h-3.5 w-3.5" />
               Skriv ut följesedel
             </button>
           </>
         }
       >
         {waybillTransport && (
-          <div className="space-y-5 text-xs text-slate-800">
-            {/* Document Header */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
+          <div className="space-y-5 text-xs text-[#1F2937]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#111827] pb-4">
               <div>
-                <p className="text-[11px] font-bold tracking-widest text-amber-700 uppercase">
+                <p className="font-mono text-[10.5px] font-semibold tracking-widest text-[#6B7280] uppercase">
                   FÖLJESEDEL / MATERIALLEVERANS
                 </p>
-                <h2 className="mt-1 text-xl font-bold text-slate-950">
+                <h2 className="mt-1 text-lg font-semibold text-[#111827]">
                   ByggKMA Centrallager AB
                 </h2>
-                <p className="text-slate-500">
-                  Logistikgatan 12, 171 54 Solna · KMA-certifierad materialhantering
+                <p className="text-[#6B7280]">
+                  Logistikgatan 12, 171 54 Solna · KMA-certifierad
+                  materialhantering
                 </p>
               </div>
               <div className="text-right tabular-nums">
-                <p className="font-mono text-base font-bold text-slate-950">
+                <p className="font-mono text-sm font-bold text-[#111827]">
                   {waybillTransport.transportNumber}
                 </p>
-                <p className="text-slate-600">
+                <p className="text-[#4B5563]">
                   Plocklista: <strong>{waybillTransport.picklistNumber}</strong>
                 </p>
-                <p className="text-slate-600">
-                  Planerad leverans: {formatDate(waybillTransport.plannedDate)}
+                <p className="text-[#4B5563]">
+                  Planerad: {formatDate(waybillTransport.plannedDate)}
                 </p>
               </div>
             </div>
 
-            {/* Parties & Vehicle */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-slate-200 p-3.5">
-                <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+              <div className="rounded-[5px] border border-[#D9DDD9] p-3.5">
+                <p className="text-[10.5px] font-semibold tracking-wider text-[#6B7280] uppercase">
                   Mottagare &amp; Byggarbetsplats
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">
-                  {waybillTransport.projectCode} — {waybillTransport.projectName}
+                <p className="mt-1 font-semibold text-[#111827]">
+                  {waybillTransport.projectCode} —{' '}
+                  {waybillTransport.projectName}
                 </p>
-                <p className="mt-0.5 text-slate-600">
+                <p className="mt-0.5 text-[#4B5563]">
                   {waybillTransport.deliveryAddress}
                 </p>
                 {waybillPicklist?.notes && (
-                  <p className="mt-2 rounded bg-slate-50 p-2 text-[11px] text-slate-700">
-                    <strong>Leveransinstruktion:</strong> {waybillPicklist.notes}
+                  <p className="mt-2 border-t border-[#E8EBE8] pt-2 text-[11px] text-[#4B5563]">
+                    <strong>Instruktion:</strong> {waybillPicklist.notes}
                   </p>
                 )}
               </div>
 
-              <div className="rounded-lg border border-slate-200 p-3.5">
-                <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+              <div className="rounded-[5px] border border-[#D9DDD9] p-3.5">
+                <p className="text-[10.5px] font-semibold tracking-wider text-[#6B7280] uppercase">
                   Transport &amp; Vikt
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">
+                <p className="mt-1 font-semibold text-[#111827]">
                   {waybillTransport.vehicleName}
                 </p>
-                <p className="mt-0.5 text-slate-600">
+                <p className="mt-0.5 text-[#4B5563]">
                   Chaufför: {waybillTransport.driverName}
                 </p>
-                <p className="mt-0.5 text-slate-600 tabular-nums">
-                  Bruttovikt: <strong>{formatWeight(waybillTransport.totalWeightKg)}</strong>{' '}
+                <p className="mt-0.5 text-[#4B5563] tabular-nums">
+                  Bruttovikt:{' '}
+                  <strong>{formatWeight(waybillTransport.totalWeightKg)}</strong>{' '}
                   (max {formatWeight(waybillTransport.vehicleMaxWeightKg)})
                 </p>
               </div>
             </div>
 
-            {/* Itemized Delivery Lines */}
             {loadingWaybill ? (
-              <p className="py-6 text-center text-slate-500">
+              <p className="py-6 text-center text-[#6B7280]">
                 Laddar artikelrader och KMA-dokument…
               </p>
             ) : waybillPicklist ? (
               <>
-                <div className="overflow-hidden rounded-lg border border-slate-200">
+                <div className="overflow-hidden rounded-[5px] border border-[#D9DDD9]">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-bold text-slate-700">
+                    <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
                       <tr>
-                        <th className="px-3 py-2">Hylla</th>
-                        <th className="px-3 py-2">SKU</th>
+                        <th className="px-3 py-2 whitespace-nowrap">Hylla</th>
+                        <th className="px-3 py-2 whitespace-nowrap">SKU</th>
                         <th className="px-3 py-2">Artikelbenämning</th>
                         <th className="px-3 py-2">Miljö / SDB</th>
-                        <th className="px-3 py-2 text-right">Levererat</th>
-                        <th className="px-3 py-2 text-right">Vikt</th>
+                        {isWaybillDelivered ? (
+                          <th className="px-3 py-2 text-right whitespace-nowrap">
+                            Levererat
+                          </th>
+                        ) : (
+                          <>
+                            <th className="px-3 py-2 text-right whitespace-nowrap">
+                              Beställt
+                            </th>
+                            <th className="px-3 py-2 text-right whitespace-nowrap">
+                              Plockat
+                            </th>
+                          </>
+                        )}
+                        <th className="px-3 py-2 text-right whitespace-nowrap">
+                          Vikt
+                        </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#E8EBE8]">
                       {waybillPicklist.items.map((item) => {
-                        const qty =
+                        const deliveredQty =
                           item.pickedQuantity > 0
                             ? item.pickedQuantity
                             : item.requestedQuantity
                         return (
                           <tr key={item.id}>
-                            <td className="px-3 py-2">
-                              <ShelfBadge location={item.shelfLocationSnapshot} />
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <ShelfBadge
+                                location={item.shelfLocationSnapshot}
+                              />
                             </td>
-                            <td className="px-3 py-2 font-mono font-semibold">
+                            <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">
                               {item.articleSku}
                             </td>
-                            <td className="px-3 py-2 font-medium text-slate-900">
+                            <td className="px-3 py-2 font-medium text-[#111827]">
                               {item.articleName}
                             </td>
-                            <td className="px-3 py-2 text-[11px] text-slate-600">
+                            <td className="px-3 py-2 text-[11px] text-[#4B5563]">
                               {item.ecoCertification}
                               {item.safetyDataSheetCode
-                                ? ` · SDB: ${item.safetyDataSheetCode}`
+                                ? ` · ${formatSafetyDataSheetCode(item.safetyDataSheetCode)}`
                                 : ''}
                             </td>
-                            <td className="px-3 py-2 text-right font-bold tabular-nums">
-                              {formatNumber(qty)} {item.unit}
-                            </td>
-                            <td className="px-3 py-2 text-right tabular-nums">
+                            {isWaybillDelivered ? (
+                              <td className="px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
+                                {formatNumber(deliveredQty)} {item.unit}
+                              </td>
+                            ) : (
+                              <>
+                                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                                  {formatNumber(item.requestedQuantity)}{' '}
+                                  {item.unit}
+                                </td>
+                                <td className="px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
+                                  {formatNumber(item.pickedQuantity)}{' '}
+                                  {item.unit}
+                                </td>
+                              </>
+                            )}
+                            <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                               {formatWeight(item.lineWeightKg)}
                             </td>
                           </tr>
@@ -921,31 +965,27 @@ export function TransportsView({
                   </table>
                 </div>
 
-                {/* SDB / KMA Compliance Box */}
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-[11px] text-emerald-950">
-                  <p className="font-bold">
-                    KMA- &amp; Säkerhetsdatablad medföljer digitalt
-                  </p>
-                  <p className="mt-0.5">
-                    Projektkrav: {waybillPicklist.project.kmaRequirements}
-                  </p>
+                <div className="border-l-[3px] border-[#134E4A] bg-[#F7F8F7] py-2 pr-3 pl-3 text-[11px] text-[#374151]">
+                  <strong className="text-[#111827]">
+                    KMA- &amp; Säkerhetsdatablad medföljer digitalt.
+                  </strong>{' '}
+                  Projektkrav: {waybillPicklist.project.kmaRequirements}
                 </div>
 
-                {/* Signature Area */}
-                <div className="grid grid-cols-2 gap-6 border-t border-slate-200 pt-4">
+                <div className="grid grid-cols-2 gap-6 border-t border-[#D9DDD9] pt-4">
                   <div>
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    <p className="text-[10.5px] font-semibold tracking-wider text-[#6B7280] uppercase">
                       Avsändare (Centrallager)
                     </p>
-                    <p className="mt-3 border-b border-slate-300 pb-1 font-medium">
+                    <p className="mt-3 border-b border-[#CFD5D2] pb-1 font-medium">
                       {waybillPicklist.createdBy}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    <p className="text-[10.5px] font-semibold tracking-wider text-[#6B7280] uppercase">
                       Mottagarens kvittens
                     </p>
-                    <p className="mt-3 border-b border-slate-300 pb-1 font-semibold text-slate-900">
+                    <p className="mt-3 border-b border-[#CFD5D2] pb-1 font-semibold text-[#111827]">
                       {waybillTransport.recipientSignature
                         ? `${waybillTransport.recipientSignature} (${formatDateTime(waybillTransport.deliveredAt)})`
                         : 'Ej kvitterad ännu'}

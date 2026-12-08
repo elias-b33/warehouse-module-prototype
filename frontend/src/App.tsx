@@ -2,6 +2,7 @@ import { WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/layout/Sidebar'
 import { TopBar } from './components/layout/TopBar'
+import { CommandPalette } from './components/ui/CommandPalette'
 import { ToastProvider } from './components/ui/ToastProvider'
 import { api } from './lib/api'
 import { OPERATOR_PROFILES, type OperatorProfile } from './lib/format'
@@ -30,6 +31,7 @@ const INITIAL_BADGES: SidebarBadges = {
 function ByggKmaShell() {
   const [activePage, setActivePage] = useState<AppPage>('dashboard')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   const [operator, setOperator] = useState<OperatorProfile>(OPERATOR_PROFILES[0])
 
   const [apiHealthy, setApiHealthy] = useState<boolean | null>(null)
@@ -70,10 +72,22 @@ function ByggKmaShell() {
     void syncSystemStatus()
   }, [syncSystemStatus, refreshSignal])
 
+  // Silent Ctrl+K / Cmd+K Command Palette Shortcut
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   const handleTriggerRefresh = useCallback(() => {
     setRefreshing(true)
     setRefreshSignal((s) => s + 1)
-    window.setTimeout(() => setRefreshing(false), 600)
+    window.setTimeout(() => setRefreshing(false), 500)
   }, [])
 
   const handleDataMutated = useCallback(() => {
@@ -107,7 +121,7 @@ function ByggKmaShell() {
   }, [])
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-[#F3F4F2] text-[#111827]">
       <Sidebar
         activePage={activePage}
         onSelectPage={handleSelectSidebarPage}
@@ -123,6 +137,7 @@ function ByggKmaShell() {
         <TopBar
           activePage={activePage}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
           onQuickCreatePicklist={() =>
             handleNavigate({ page: 'picklists', openCreatePicklist: true })
           }
@@ -131,17 +146,17 @@ function ByggKmaShell() {
         />
 
         {apiHealthy === false && (
-          <div className="no-print border-b border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-900 sm:px-6 lg:px-8">
-            <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
+          <div className="no-print border-b border-[#E5B8B8] bg-[#FEF2F2] px-5 py-2 text-xs text-[#7F1D1D] lg:px-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-medium">
-                <WifiOff className="h-4 w-4 text-red-600" />
+                <WifiOff className="h-3.5 w-3.5 text-[#B91C1C]" />
                 ByggKMA API svarar inte just nu (kontrollera att backend körs på
                 port 5055).
               </span>
               <button
                 type="button"
                 onClick={handleTriggerRefresh}
-                className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-semibold text-red-800 hover:bg-red-100"
+                className="rounded-[4px] border border-[#E5B8B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#991B1B] hover:bg-[#FEE2E2]/50"
               >
                 Försök igen
               </button>
@@ -149,7 +164,7 @@ function ByggKmaShell() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1520px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="w-full flex-1 px-5 py-5 lg:px-7">
           {activePage === 'dashboard' && (
             <DashboardView
               onNavigate={handleNavigate}
@@ -215,6 +230,14 @@ function ByggKmaShell() {
           )}
         </main>
       </div>
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        onNavigate={handleNavigate}
+        activeOperator={operator}
+        onChangeOperator={setOperator}
+      />
     </div>
   )
 }

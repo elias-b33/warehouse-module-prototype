@@ -11,22 +11,20 @@ export function ErrorBanner({
   onRetry?: () => void
 }) {
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50/80 p-4 text-red-950">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+    <div className="rounded-[6px] border border-[#E5B8B8] bg-[#FEF2F2] px-4 py-3 text-[#7F1D1D]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
           <div>
-            <p className="text-sm font-semibold">{title}</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-red-800">
-              {message}
-            </p>
+            <p className="text-xs font-semibold">{title}</p>
+            <p className="mt-0.5 text-xs text-[#991B1B]">{message}</p>
           </div>
         </div>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100"
+            className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#E5B8B8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#991B1B] transition-colors hover:bg-[#FEE2E2]/50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Försök igen
@@ -49,40 +47,28 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-        {icon ?? <Inbox className="h-5 w-5" />}
+    <div className="flex flex-col items-center justify-center rounded-[6px] border border-dashed border-[#CFD5D2] bg-white px-6 py-10 text-center">
+      <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-[5px] bg-[#F3F4F2] text-[#6B7280]">
+        {icon ?? <Inbox className="h-4 w-4" />}
       </div>
-      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
-        {description}
-      </p>
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="text-xs font-semibold text-[#111827]">{title}</h3>
+      <p className="mt-1 max-w-sm text-xs text-[#6B7280]">{description}</p>
+      {action && <div className="mt-3.5">{action}</div>}
     </div>
   )
 }
 
 export function PageSkeleton() {
   return (
-    <div className="space-y-5 animate-pulse">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((idx) => (
-          <div
-            key={idx}
-            className="h-24 rounded-xl border border-slate-200 bg-white p-4"
-          >
-            <div className="h-3 w-24 rounded bg-slate-200" />
-            <div className="mt-4 h-7 w-20 rounded bg-slate-200" />
-          </div>
-        ))}
-      </div>
-      <div className="h-72 rounded-xl border border-slate-200 bg-white p-5">
-        <div className="h-4 w-48 rounded bg-slate-200" />
-        <div className="mt-4 space-y-3">
-          <div className="h-10 rounded bg-slate-100" />
-          <div className="h-10 rounded bg-slate-100" />
-          <div className="h-10 rounded bg-slate-100" />
-          <div className="h-10 rounded bg-slate-100" />
+    <div className="space-y-4 animate-pulse">
+      <div className="h-24 rounded-[6px] border border-[#D9DDD9] bg-white" />
+      <div className="rounded-[6px] border border-[#D9DDD9] bg-white p-5">
+        <div className="h-3.5 w-44 rounded bg-[#E5E8E5]" />
+        <div className="mt-4 space-y-2.5">
+          <div className="h-9 rounded bg-[#F3F4F2]" />
+          <div className="h-9 rounded bg-[#F3F4F2]" />
+          <div className="h-9 rounded bg-[#F3F4F2]" />
+          <div className="h-9 rounded bg-[#F3F4F2]" />
         </div>
       </div>
     </div>

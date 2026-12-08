@@ -1,13 +1,4 @@
-import {
-  AlertTriangle,
-  BarChart3,
-  CheckCircle2,
-  Download,
-  RefreshCw,
-  Send,
-  TrendingDown,
-  Wallet,
-} from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   EmptyState,
@@ -23,11 +14,13 @@ import {
 import { useToast } from '../components/ui/ToastProvider'
 import { api } from '../lib/api'
 import {
-  formatDateTime,
+  formatCreditSek,
   formatNumber,
   formatPercent,
   formatSek,
+  formatShortDateTime,
   getErrorMessage,
+  pluralizeSv,
 } from '../lib/format'
 import type { EconomySummaryDto, ProjectListItemDto } from '../types/api'
 
@@ -93,7 +86,7 @@ export function EconomyView({
       URL.revokeObjectURL(url)
       toast.success(
         'CSV-rapport exporterad',
-        'Semikolonseparerad fil med UTF-8 BOM redo för svensk Excel.',
+        'Semikolonseparerad fil (UTF-8 BOM) klar för Excel.',
       )
     } catch (err) {
       toast.error('CSV-export misslyckades', getErrorMessage(err))
@@ -148,7 +141,7 @@ export function EconomyView({
   const firstSyncTarget = econProjects[0] ?? null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {error && (
         <ErrorBanner
           title="Kunde inte uppdatera ekonomidata"
@@ -157,18 +150,16 @@ export function EconomyView({
         />
       )}
 
-      {/* Top Action & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+      {/* Flush Filter & Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="text-xs font-semibold text-slate-600">
-            Filtrera projekt:
-          </label>
+          <label className="text-xs font-medium text-[#4B5563]">Projekt:</label>
           <select
             value={projectFilter}
             onChange={(e) =>
               setProjectFilter(e.target.value ? Number(e.target.value) : '')
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-amber-500 focus:outline-none"
+            className="h-8 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-medium text-[#111827] focus:border-[#134E4A] focus:outline-none"
           >
             <option value="">Alla projekt ({projects.length})</option>
             {projects.map((p) => (
@@ -184,9 +175,9 @@ export function EconomyView({
             type="button"
             disabled={exportingCsv}
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2] disabled:opacity-50"
           >
-            <Download className="h-4 w-4 text-slate-600" />
+            <Download className="h-3.5 w-3.5 text-[#4B5563]" />
             {exportingCsv ? 'Exporterar…' : 'Exportera CSV'}
           </button>
 
@@ -200,13 +191,11 @@ export function EconomyView({
                   firstSyncTarget.code,
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-medium whitespace-nowrap text-white hover:bg-[#0F3F3C] disabled:opacity-50"
             >
-              {syncingProjectId !== null ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncingProjectId !== null ? 'animate-spin' : ''}`}
+              />
               Synka till Fortnox
               {projectFilter !== '' ? ` (${firstSyncTarget.code})` : ''}
             </button>
@@ -214,342 +203,392 @@ export function EconomyView({
         </div>
       </div>
 
-      {/* Executive KPI Strip */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Total materialbudget</span>
-            <Wallet className="h-4 w-4 text-slate-400" />
+      {/* Symmetrical 4-Column Executive KPI Strip */}
+      <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+        <div className="grid grid-cols-1 divide-y divide-[#E5E7E5] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold tracking-wider text-[#6B7280] uppercase">
+              Total materialbudget
+            </p>
+            <p className="mt-1.5 text-[24px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+              {formatSek(totals.totalBudgetSek)}
+            </p>
+            <p className="mt-1 text-xs text-[#4B5563] tabular-nums">
+              Nyttjandegrad: {formatPercent(totals.overallUtilizationPercent)}
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {formatSek(totals.totalBudgetSek)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Nyttjandegrad: {formatPercent(totals.overallUtilizationPercent)}
-          </p>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Nettokostnad (uttag − returer)</span>
-            <BarChart3 className="h-4 w-4 text-slate-700" />
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold tracking-wider text-[#6B7280] uppercase">
+              Nettokostnad (uttag − returer)
+            </p>
+            <p className="mt-1.5 text-[24px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+              {formatSek(totals.netCostSek)}
+            </p>
+            <p className="mt-1 text-xs text-[#4B5563] tabular-nums">
+              Brutto {formatSek(totals.totalSpentSek)} · Returer{' '}
+              <span
+                className={
+                  totals.totalReturnedSek > 0
+                    ? 'font-medium text-[#134E4A]'
+                    : 'text-[#6B7280]'
+                }
+              >
+                {formatCreditSek(totals.totalReturnedSek)}
+              </span>
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {formatSek(totals.netCostSek)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Brutto {formatSek(totals.totalSpentSek)} · Returer{' '}
-            <span className="font-semibold text-emerald-700">
-              -{formatSek(totals.totalReturnedSek)}
-            </span>
-          </p>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Reserverat på plocklistor</span>
-            <TrendingDown className="h-4 w-4 text-amber-600" />
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold tracking-wider text-[#6B7280] uppercase">
+              Reserverat på plocklistor
+            </p>
+            <p className="mt-1.5 text-[24px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+              {formatSek(totals.totalReservedSek)}
+            </p>
+            <p className="mt-1 text-xs text-[#4B5563]">
+              Godkända och packade före utlastning
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold text-amber-700 tabular-nums">
-            {formatSek(totals.totalReservedSek)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Godkända / packade före utlastning
-          </p>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Kvarvarande budget</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-semibold tracking-wider text-[#6B7280] uppercase">
+              Kvarvarande budget
+            </p>
+            <p
+              className={`mt-1.5 text-[24px] leading-tight font-bold whitespace-nowrap tabular-nums ${
+                totals.remainingBudgetSek < 0
+                  ? 'text-[#B91C1C]'
+                  : 'text-[#134E4A]'
+              }`}
+            >
+              {formatSek(totals.remainingBudgetSek)}
+            </p>
+            <p className="mt-1 text-xs text-[#4B5563]">
+              Efter nettouttag &amp; aktiva reservationer
+            </p>
           </div>
-          <p
-            className={`mt-2 text-2xl font-bold tabular-nums ${
-              totals.remainingBudgetSek < 0
-                ? 'text-red-600'
-                : 'text-emerald-700'
-            }`}
-          >
-            {formatSek(totals.remainingBudgetSek)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Efter nettouttag &amp; aktiva reservationer
-          </p>
         </div>
       </section>
 
-      {/* Project Budgets Breakdown */}
-      <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Projektbudgetar &amp; Fortnox-synkronisering
-          </h2>
-          <p className="text-xs text-slate-500">
-            Stapeldiagram visar nettoförbrukat (mörk) + reserverat (amber) mot
-            total projektbudget
-          </p>
-        </div>
+      {/* Mid Grid: 8-col Project Budgets + 4-col Category Breakdown */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:col-span-8">
+          <div className="border-b border-[#D9DDD9] px-4 py-3">
+            <h2 className="text-[13px] font-semibold text-[#111827]">
+              Projektbudgetar &amp; Fortnox-synkronisering
+            </h2>
+          </div>
 
-        <div className="divide-y divide-slate-100">
-          {econProjects.map((p) => {
-            const netPct =
-              p.budgetSek > 0
-                ? Math.min(100, (Math.max(0, p.netCostSek) / p.budgetSek) * 100)
-                : 0
-            const reservedPct =
-              p.budgetSek > 0
-                ? Math.min(
-                    100 - netPct,
-                    (Math.max(0, p.reservedSek) / p.budgetSek) * 100,
-                  )
-                : 0
+          <div className="divide-y divide-[#E8EBE8]">
+            {econProjects.map((p) => {
+              const netPct =
+                p.budgetSek > 0
+                  ? Math.min(
+                      100,
+                      (Math.max(0, p.netCostSek) / p.budgetSek) * 100,
+                    )
+                  : 0
+              const reservedPct =
+                p.budgetSek > 0
+                  ? Math.min(
+                      100 - netPct,
+                      (Math.max(0, p.reservedSek) / p.budgetSek) * 100,
+                    )
+                  : 0
 
-            return (
-              <div key={p.projectId} className="p-5">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CodeBadge>{p.code}</CodeBadge>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {p.name}
-                      </h3>
-                      <ProjectStatusBadge status={p.status} />
-                      <KmaStatusBadge status={p.kmaStatus} />
-                      {p.isOverBudget && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">
-                          <AlertTriangle className="h-3 w-3" />
-                          Över budget
+              return (
+                <div key={p.projectId} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CodeBadge>{p.code}</CodeBadge>
+                        <h3 className="text-[13px] font-semibold text-[#111827]">
+                          {p.name}
+                        </h3>
+                        <ProjectStatusBadge status={p.status} />
+                        <KmaStatusBadge status={p.kmaStatus} />
+                        {p.isOverBudget && (
+                          <span className="rounded-[4px] bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#991B1B]">
+                            Över budget
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11.5px] text-[#6B7280]">
+                        {p.customer} ·{' '}
+                        {pluralizeSv(p.picklistCount, 'plocklista', 'plocklistor')}{' '}
+                        · Senaste Fortnox-synk:{' '}
+                        <span className="font-medium text-[#374151]">
+                          {formatShortDateTime(p.lastFortnoxSyncAt)}
+                        </span>
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={syncingProjectId === p.projectId}
+                      onClick={() =>
+                        void handleSyncFortnox(p.projectId, p.code)
+                      }
+                      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-[#CFD5D2] bg-white px-2.5 text-[11px] font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3 w-3 text-[#134E4A] ${
+                          syncingProjectId === p.projectId ? 'animate-spin' : ''
+                        }`}
+                      />
+                      Synka Fortnox
+                    </button>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="mb-1 flex items-center justify-between text-[11px] text-[#6B7280] tabular-nums">
+                      <span>Budgetutnyttjande (netto + reserverat)</span>
+                      <span
+                        className={`font-mono font-medium ${
+                          p.isOverBudget ? 'text-[#B91C1C]' : 'text-[#374151]'
+                        }`}
+                      >
+                        Utnyttjat: {formatPercent(p.utilizationPercent)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8E5]">
+                      <div className="flex h-full w-full">
+                        <div
+                          className={
+                            p.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#134E4A]'
+                          }
+                          style={{ width: `${netPct}%` }}
+                        />
+                        <div
+                          className="bg-[#D97706]/70"
+                          style={{ width: `${reservedPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-x-4 gap-y-2 text-xs tabular-nums sm:grid-cols-6">
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">Budget</p>
+                      <p className="font-medium whitespace-nowrap text-[#111827]">
+                        {formatSek(p.budgetSek)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">Brutto</p>
+                      <p className="whitespace-nowrap text-[#374151]">
+                        {formatSek(p.spentSek)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">Returer</p>
+                      <p
+                        className={`whitespace-nowrap ${
+                          p.returnedSek > 0
+                            ? 'font-medium text-[#134E4A]'
+                            : 'text-[#6B7280]'
+                        }`}
+                      >
+                        {formatCreditSek(p.returnedSek)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">Netto</p>
+                      <p className="font-semibold whitespace-nowrap text-[#111827]">
+                        {formatSek(p.netCostSek)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">Reserverat</p>
+                      <p className="whitespace-nowrap text-[#374151]">
+                        {formatSek(p.reservedSek)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] text-[#6B7280]">
+                        Kvar av budget
+                      </p>
+                      <p
+                        className={`font-semibold whitespace-nowrap ${
+                          p.remainingBudgetSek < 0
+                            ? 'text-[#B91C1C]'
+                            : 'text-[#134E4A]'
+                        }`}
+                      >
+                        {formatSek(p.remainingBudgetSek)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="flex flex-col overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:col-span-4">
+          <div className="border-b border-[#D9DDD9] px-4 py-3">
+            <h2 className="text-[13px] font-semibold text-[#111827]">
+              Kostnad per materialkategori
+            </h2>
+          </div>
+
+          <div className="flex-1 p-4">
+            {costByCategory.length === 0 ? (
+              <EmptyState
+                title="Inga bokförda materialuttag"
+                description="Kostnadsfördelning visas när plocklistor har utlevererats."
+              />
+            ) : (
+              <div className="space-y-4">
+                {costByCategory.map((cat) => (
+                  <div key={cat.category}>
+                    <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                      <span className="truncate font-medium text-[#111827]">
+                        {cat.category}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[#4B5563]">
+                        <strong className="font-semibold text-[#111827]">
+                          {formatSek(cat.netCostSek)}
+                        </strong>{' '}
+                        <span className="text-[11px] text-[#6B7280]">
+                          ({formatPercent(cat.sharePercent)})
+                        </span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8E5]">
+                      <div
+                        className="h-full bg-[#134E4A]"
+                        style={{
+                          width: `${Math.min(100, Math.max(2, cat.sharePercent))}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-[#6B7280] tabular-nums">
+                      <span>Brutto {formatSek(cat.spentSek)}</span>
+                      {cat.returnedSek > 0 && (
+                        <span className="text-[#134E4A]">
+                          Retur {formatCreditSek(cat.returnedSek)}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Beställare: {p.customer} · {p.picklistCount} plocklistor ·
-                      Senaste Fortnox-synk:{' '}
-                      <strong className="text-slate-700">
-                        {formatDateTime(p.lastFortnoxSyncAt)}
-                      </strong>
-                    </p>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={syncingProjectId === p.projectId}
-                    onClick={() => void handleSyncFortnox(p.projectId, p.code)}
-                    className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:opacity-50 lg:self-auto"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${
-                        syncingProjectId === p.projectId ? 'animate-spin' : ''
-                      }`}
-                    />
-                    {syncingProjectId === p.projectId
-                      ? 'Synkar…'
-                      : 'Synka till Fortnox'}
-                  </button>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="mt-3.5">
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="flex h-full w-full">
-                      <div
-                        className={`h-full transition-all ${
-                          p.isOverBudget ? 'bg-red-600' : 'bg-slate-800'
-                        }`}
-                        style={{ width: `${netPct}%` }}
-                      />
-                      <div
-                        className="h-full bg-amber-400 transition-all"
-                        style={{ width: `${reservedPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tabular Numbers Strip */}
-                <div className="mt-3 grid grid-cols-2 gap-3 text-xs tabular-nums sm:grid-cols-3 lg:grid-cols-6">
-                  <div>
-                    <p className="text-[11px] text-slate-500">Budget</p>
-                    <p className="font-bold text-slate-900">
-                      {formatSek(p.budgetSek)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">Brutto uttag</p>
-                    <p className="font-semibold text-slate-800">
-                      {formatSek(p.spentSek)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">
-                      Returer (kredit)
-                    </p>
-                    <p className="font-semibold text-emerald-700">
-                      -{formatSek(p.returnedSek)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">Nettokostnad</p>
-                    <p className="font-bold text-slate-900">
-                      {formatSek(p.netCostSek)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">Reserverat</p>
-                    <p className="font-semibold text-amber-700">
-                      {formatSek(p.reservedSek)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">
-                      Kvar ({formatPercent(p.utilizationPercent)} nyttjat)
-                    </p>
-                    <p
-                      className={`font-bold ${
-                        p.remainingBudgetSek < 0
-                          ? 'text-red-600'
-                          : 'text-emerald-700'
-                      }`}
-                    >
-                      {formatSek(p.remainingBudgetSek)}
-                    </p>
-                  </div>
-                </div>
+                ))}
               </div>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Bottom Grid: Category Breakdown + Recent Transactions */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs xl:col-span-5">
-          <h3 className="text-sm font-semibold text-slate-900">
-            Kostnadsfördelning per materialkategori
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Nettokostnad efter krediterade returer
-          </p>
-
-          {costByCategory.length === 0 ? (
-            <div className="mt-4">
-              <EmptyState
-                title="Inga bokförda materialuttag"
-                description="När plocklistor skickas och levereras fördelas kostnaderna per kategori här."
-              />
-            </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {costByCategory.map((cat) => (
-                <div key={cat.category}>
-                  <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="font-semibold text-slate-900">
-                      {cat.category}
-                    </span>
-                    <span className="text-slate-700">
-                      <strong>{formatSek(cat.netCostSek)}</strong> (
-                      {formatPercent(cat.sharePercent)})
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-amber-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(2, cat.sharePercent))}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-                    <span>Brutto: {formatSek(cat.spentSek)}</span>
-                    {cat.returnedSek > 0 && (
-                      <span className="text-emerald-700">
-                        Retur: -{formatSek(cat.returnedSek)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs xl:col-span-7">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Senaste ekonomiska transaktioner ({recentTransactions.length})
-            </h3>
-            <p className="text-xs text-slate-500">
-              Spårbar kostnads- och kreditlogg kopplad till lagerbokföringen
-            </p>
+            )}
           </div>
 
-          {recentTransactions.length === 0 ? (
-            <p className="px-5 py-8 text-center text-xs text-slate-500">
-              Inga ekonomiska transaktioner registrerade för valt urval.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                  <tr>
-                    <th className="px-4 py-2.5">Datum</th>
-                    <th className="px-4 py-2.5">Projekt / PL</th>
-                    <th className="px-4 py-2.5">Artikel</th>
-                    <th className="px-4 py-2.5">Typ</th>
-                    <th className="px-4 py-2.5 text-right">Antal</th>
-                    <th className="px-4 py-2.5 text-right">Belopp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentTransactions.map((tx) => {
-                    const isCredit = tx.movementType === 'Retur'
-                    return (
-                      <tr key={tx.movementId} className="hover:bg-slate-50/80">
-                        <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 tabular-nums">
-                          {formatDateTime(tx.createdAt)}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <p className="font-mono font-semibold text-slate-800">
-                            {tx.projectCode}
-                          </p>
-                          {tx.picklistNumber && (
-                            <p className="font-mono text-[11px] text-slate-500">
-                              {tx.picklistNumber}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <p className="font-medium text-slate-900">
-                            {tx.articleName}
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500">
-                            {tx.articleSku}
-                          </p>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <StockMovementBadge type={tx.movementType} />
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700">
-                          {tx.quantityDelta > 0 ? '+' : ''}
-                          {formatNumber(tx.quantityDelta)}
-                        </td>
-                        <td
-                          className={`px-4 py-2.5 text-right font-bold tabular-nums ${
-                            isCredit ? 'text-emerald-700' : 'text-slate-900'
-                          }`}
-                        >
-                          {isCredit ? '-' : ''}
-                          {formatSek(Math.abs(tx.amountSek))}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+          <div className="border-t border-[#D9DDD9] bg-[#F7F8F7] px-4 py-3 text-xs tabular-nums">
+            <div className="flex items-center justify-between text-[#4B5563]">
+              <span>Brutto uttag</span>
+              <span className="font-medium text-[#111827]">
+                {formatSek(totals.totalSpentSek)}
+              </span>
             </div>
-          )}
+            <div className="mt-1 flex items-center justify-between text-[#4B5563]">
+              <span>Krediterade returer</span>
+              <span
+                className={
+                  totals.totalReturnedSek > 0
+                    ? 'font-medium text-[#134E4A]'
+                    : 'text-[#6B7280]'
+                }
+              >
+                {formatCreditSek(totals.totalReturnedSek)}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between border-t border-[#E5E8E5] pt-2 font-semibold text-[#111827]">
+              <span>Totalt netto</span>
+              <span>{formatSek(totals.netCostSek)}</span>
+            </div>
+          </div>
         </section>
       </div>
+
+      {/* Full-Width Bottom Transactions Ledger */}
+      <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+        <div className="border-b border-[#D9DDD9] px-4 py-3">
+          <h2 className="text-[13px] font-semibold text-[#111827]">
+            Senaste ekonomiska transaktioner ({recentTransactions.length})
+          </h2>
+        </div>
+
+        {recentTransactions.length === 0 ? (
+          <p className="px-4 py-8 text-center text-xs text-[#6B7280]">
+            Inga ekonomiska transaktioner registrerade för valt urval.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                <tr>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Tidpunkt</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Projekt</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Plocklista</th>
+                  <th className="px-3 py-2.5">Artikel</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Typ</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Utförd av</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">
+                    Antal
+                  </th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">
+                    Belopp
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E8EBE8]">
+                {recentTransactions.map((tx) => {
+                  const isCredit = tx.movementType === 'Retur'
+                  return (
+                    <tr key={tx.movementId} className="hover:bg-[#F7F8F7]">
+                      <td className="px-4 py-2.5 whitespace-nowrap text-[#6B7280] tabular-nums">
+                        {formatShortDateTime(tx.createdAt)}
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <CodeBadge>{tx.projectCode}</CodeBadge>
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {tx.picklistNumber ? (
+                          <CodeBadge>{tx.picklistNumber}</CodeBadge>
+                        ) : (
+                          <span className="text-[#9CA3AF]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="font-medium text-[#111827]">
+                          {tx.articleName}
+                        </span>{' '}
+                        <span className="font-mono text-[11px] text-[#6B7280]">
+                          {tx.articleSku}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <StockMovementBadge type={tx.movementType} />
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-[#4B5563]">
+                        {tx.performedBy}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-[#374151] tabular-nums">
+                        {tx.quantityDelta > 0 ? '+' : ''}
+                        {formatNumber(tx.quantityDelta)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums ${
+                          isCredit ? 'text-[#134E4A]' : 'text-[#111827]'
+                        }`}
+                      >
+                        {isCredit
+                          ? formatCreditSek(tx.amountSek)
+                          : formatSek(Math.abs(tx.amountSek))}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   )
 }
