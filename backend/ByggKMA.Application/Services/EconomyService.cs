@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using ByggKMA.Application.DTOs;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Domain.Enums;
@@ -66,6 +67,17 @@ public class EconomyService : IEconomyService
                 .OrderByDescending(d => d)
                 .FirstOrDefault();
 
+            var lastSummarySync = fortnoxLogs
+                .Where(l => l.EventType == ProjectEconomySyncEvent &&
+                            string.Equals(l.ReferenceId, project.Code, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(l => l.LastAttemptAt ?? l.CreatedAt)
+                .ThenByDescending(l => l.Id)
+                .FirstOrDefault();
+
+            var hasUnsyncedChanges = lastSummarySync is null
+                ? econ.SpentSek != 0m || econ.ReturnedSek != 0m || econ.ReservedSek != 0m
+                : !SyncedPayloadMatches(lastSummarySync.PayloadJson, econ);
+
             projectDtos.Add(new ProjectEconomyDetailDto(
                 project.Id,
                 project.Code,
@@ -82,7 +94,9 @@ public class EconomyService : IEconomyService
                 econ.UtilizationPercent,
                 econ.IsOverBudget,
                 econ.PicklistCount,
-                lastFortnoxSync == default ? null : lastFortnoxSync));
+                lastFortnoxSync == default ? null : lastFortnoxSync,
+                lastSummarySync is null ? null : lastSummarySync.LastAttemptAt ?? lastSummarySync.CreatedAt,
+                hasUnsyncedChanges));
         }
 
         var totalBudget = projectDtos.Sum(p => p.BudgetSek);
@@ -181,7 +195,10 @@ public class EconomyService : IEconomyService
         CancellationToken cancellationToken = default)
     {
         var summary = await GetSummaryAsync(projectId, cancellationToken);
-        var sv = CultureInfo.GetCultureInfo("sv-SE");
+        // Swedish decimal comma, but ASCII hyphen-minus: the sv-SE culture uses U+2212 for
+        // negative numbers, which Excel does not parse as a number (e.g. over-budget projects).
+        var sv = (CultureInfo)CultureInfo.GetCultureInfo("sv-SE").Clone();
+        sv.NumberFormat.NegativeSign = "-";
         var sb = new StringBuilder();
 
         sb.AppendLine("Projektkod;Projektnamn;Kund;Status;KMA-status;Budget (SEK);Reserverat (SEK);Förbrukat (SEK);Returer (SEK);Nettokostnad (SEK);Återstående budget (SEK);Utnyttjandegrad (%);Antal plocklistor");
@@ -192,7 +209,7 @@ public class EconomyService : IEconomyService
               .Append(EscapeCsv(p.Name)).Append(';')
               .Append(EscapeCsv(p.Customer)).Append(';')
               .Append(EscapeCsv(p.Status.ToString())).Append(';')
-              .Append(EscapeCsv(p.KmaStatus.ToString())).Append(';')
+              .Append(EscapeCsv(KmaStatusLabel(p.KmaStatus))).Append(';')
               .Append(p.BudgetSek.ToString("0.00", sv)).Append(';')
               .Append(p.ReservedSek.ToString("0.00", sv)).Append(';')
               .Append(p.SpentSek.ToString("0.00", sv)).Append(';')
@@ -219,6 +236,40 @@ public class EconomyService : IEconomyService
         Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
         Buffer.BlockCopy(bodyBytes, 0, result, preamble.Length, bodyBytes.Length);
         return result;
+    }
+
+    private const string ProjectEconomySyncEvent = "ProjectEconomySync";
+
+    private static string KmaStatusLabel(KmaStatus status) => status switch
+    {
+        KmaStatus.ÅtgärdKrävs => "Åtgärd krävs",
+        _ => status.ToString()
+    };
+
+    /// <summary>
+    /// Compares the figures last sent to Fortnox (ProjectEconomySync payload) with the current figures.
+    /// </summary>
+    private static bool SyncedPayloadMatches(string payloadJson, ProjectEconomyMetrics econ)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(payloadJson);
+            var root = doc.RootElement;
+            return Matches(root, "budgetSek", econ.BudgetSek) &&
+                   Matches(root, "reservedSek", econ.ReservedSek) &&
+                   Matches(root, "spentSek", econ.SpentSek) &&
+                   Matches(root, "returnedSek", econ.ReturnedSek);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        static bool Matches(JsonElement root, string name, decimal expected) =>
+            root.TryGetProperty(name, out var value) &&
+            value.ValueKind == JsonValueKind.Number &&
+            value.TryGetDecimal(out var actual) &&
+            Math.Round(actual, 2) == Math.Round(expected, 2);
     }
 
     private static string EscapeCsv(string? value)

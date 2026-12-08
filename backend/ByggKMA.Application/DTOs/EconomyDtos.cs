@@ -27,7 +27,9 @@ public record ProjectEconomyDetailDto(
     decimal UtilizationPercent,
     bool IsOverBudget,
     int PicklistCount,
-    DateTime? LastFortnoxSyncAt);
+    DateTime? LastFortnoxSyncAt,
+    DateTime? LastProjectSummarySyncAt = null,
+    bool HasUnsyncedChanges = false);
 
 public record CategoryCostDto(
     string Category,

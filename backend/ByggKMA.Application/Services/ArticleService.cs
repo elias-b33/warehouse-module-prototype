@@ -170,6 +170,12 @@ public class ArticleService : IArticleService
             throw new ConflictException($"En annan artikel har redan SKU '{normalizedSku}'.");
         }
 
+        if (article.IsActive && !request.IsActive && article.ReservedQuantity > 0m)
+        {
+            throw new BusinessRuleException(
+                $"Artikeln kan inte inaktiveras eftersom {article.ReservedQuantity:0.##} {article.Unit} är reserverat på godkända plocklistor. Leverera eller ta bort raderna först.");
+        }
+
         article.Sku = normalizedSku;
         article.Name = request.Name.Trim();
         article.Category = request.Category.Trim();
@@ -234,6 +240,12 @@ public class ArticleService : IArticleService
         var article = await _db.Articles
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
             ?? throw new NotFoundException($"Artikel med ID {id} hittades inte.");
+
+        if (!article.IsActive)
+        {
+            throw new BusinessRuleException(
+                $"Artikel {article.Sku} är inaktiv. Aktivera artikeln innan du registrerar inleverans.");
+        }
 
         article.StockQuantity += request.Quantity;
 

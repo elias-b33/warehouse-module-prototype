@@ -279,6 +279,13 @@ public class IntegrationService : IIntegrationService
             .FirstOrDefaultAsync(l => l.Id == logId, cancellationToken)
             ?? throw new NotFoundException($"Integrationslogg med ID {logId} hittades inte.");
 
+        if (log.Status == IntegrationSyncStatus.Synkad)
+        {
+            // Re-dispatching an already synced job would book a duplicate voucher in the external system.
+            throw new BusinessRuleException(
+                $"Händelsen {log.EventType} ({log.ReferenceId}) är redan synkad och behöver inte skickas igen.");
+        }
+
         log.Attempts += 1;
         log.LastAttemptAt = DateTime.UtcNow;
 

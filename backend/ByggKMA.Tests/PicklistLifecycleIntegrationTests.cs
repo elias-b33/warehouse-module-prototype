@@ -192,27 +192,39 @@ public class PicklistLifecycleIntegrationTests
         using var factory = new ByggKmaApiFactory();
         using var client = factory.CreateClient();
 
-        // PL-2026-003 is UnderPlock (~737.5 kg)
+        // PL-2026-003 is UnderPlock (~737.5 kg) and already booked on the seeded transport TR-2026-002
         var picklists = await client.GetFromJsonAsync<List<PicklistSummaryDto>>("/api/picklists", ByggKmaApiFactory.JsonOptions);
         var pl3 = Assert.Single(picklists!, p => p.PicklistNumber == "PL-2026-003");
+        var transports = await client.GetFromJsonAsync<List<TransportOrderDto>>("/api/transports", ByggKmaApiFactory.JsonOptions);
+        var transport = Assert.Single(transports!, t => t.PicklistId == pl3.Id);
+        Assert.Equal(TransportStatus.Planerad, transport.Status);
 
-        // Overweight booking must return 400
+        // Overweight booking must return 400 (checked before the double-booking rule)
         var overweightResp = await client.PostAsJsonAsync(
             "/api/transports",
             new CreateTransportOrderRequest(pl3.Id, "Liten Skåpbil", 200m, "Testförare", DateTime.UtcNow.AddDays(1), null),
             ByggKmaApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.BadRequest, overweightResp.StatusCode);
 
-        // Valid booking returns 201
-        var bookResp = await client.PostAsJsonAsync(
+        // A second booking for the same picklist is a conflict (double booking)
+        var doubleBookResp = await client.PostAsJsonAsync(
             "/api/transports",
             new CreateTransportOrderRequest(pl3.Id, "Kranbil Scania R500", 10000m, "Per Svensson", DateTime.UtcNow.AddDays(1), null),
             ByggKmaApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.Created, bookResp.StatusCode);
-        var transport = await bookResp.Content.ReadFromJsonAsync<TransportOrderDto>(ByggKmaApiFactory.JsonOptions);
-        Assert.NotNull(transport);
-        Assert.Equal(TransportStatus.Planerad, transport.Status);
-        Assert.False(transport.IsOverweight);
+        Assert.Equal(HttpStatusCode.Conflict, doubleBookResp.StatusCode);
+
+        // Delivering before the picklist is packed must fail 400
+        var notPackedResp = await client.PostAsJsonAsync(
+            $"/api/transports/{transport.Id}/status",
+            new UpdateTransportStatusRequest(TransportStatus.Levererad, "Per Svensson", "Anna Bergström (Platschef)", "Test"),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, notPackedResp.StatusCode);
+
+        var packResp = await client.PostAsJsonAsync(
+            $"/api/picklists/{pl3.Id}/status",
+            new UpdatePicklistStatusRequest(PicklistStatus.Packad, "Marcus Ek", null),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, packResp.StatusCode);
 
         // Delivering without recipientSignature must fail 400
         var noSigResp = await client.PostAsJsonAsync(

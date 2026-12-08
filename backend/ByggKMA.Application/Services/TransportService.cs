@@ -13,6 +13,23 @@ public class TransportService : ITransportService
     private readonly IPicklistService _picklistService;
     private readonly IIntegrationService _integrationService;
 
+    /// <summary>Approved picklists with reserved stock that may be planned on a transport.</summary>
+    private static readonly HashSet<PicklistStatus> BookablePicklistStatuses =
+    [
+        PicklistStatus.Godkänd,
+        PicklistStatus.UnderPlock,
+        PicklistStatus.Packad,
+        PicklistStatus.Skickad
+    ];
+
+    /// <summary>Picklists that are physically packed (or already dispatched) and may be loaded/delivered.</summary>
+    private static readonly HashSet<PicklistStatus> LoadablePicklistStatuses =
+    [
+        PicklistStatus.Packad,
+        PicklistStatus.Skickad,
+        PicklistStatus.Levererad
+    ];
+
     public TransportService(
         IByggKmaDbContext db,
         IPicklistService picklistService,
@@ -58,17 +75,22 @@ public class TransportService : ITransportService
     {
         if (string.IsNullOrWhiteSpace(request.VehicleName))
         {
-            throw new BusinessRuleException("Fordon (vehicleName) är obligatoriskt.");
+            throw new BusinessRuleException("Ange vilket fordon som ska köra transporten.");
         }
 
         if (string.IsNullOrWhiteSpace(request.DriverName))
         {
-            throw new BusinessRuleException("Chaufför (driverName) är obligatoriskt.");
+            throw new BusinessRuleException("Ange chaufförens namn.");
         }
 
         if (request.VehicleMaxWeightKg <= 0m)
         {
             throw new BusinessRuleException("Fordonets maxlast (kg) måste vara större än 0.");
+        }
+
+        if (request.PlannedDate != default && request.PlannedDate.Date < DateTime.UtcNow.Date)
+        {
+            throw new BusinessRuleException("Planerat leveransdatum kan inte ligga bakåt i tiden.");
         }
 
         var picklist = await _db.Picklists
@@ -77,6 +99,13 @@ public class TransportService : ITransportService
                 .ThenInclude(i => i.Article)
             .FirstOrDefaultAsync(p => p.Id == request.PicklistId, cancellationToken)
             ?? throw new NotFoundException($"Plocklista med ID {request.PicklistId} hittades inte.");
+
+        if (!BookablePicklistStatuses.Contains(picklist.Status))
+        {
+            throw new BusinessRuleException(picklist.Status == PicklistStatus.Levererad
+                ? $"Plocklista {picklist.PicklistNumber} är redan levererad och kan inte bokas på en ny transport."
+                : $"Plocklista {picklist.PicklistNumber} är inte godkänd än (status: {PicklistLabel(picklist.Status)}). Granska och godkänn plocklistan innan du bokar transport.");
+        }
 
         var totalWeightKg = Math.Round(
             picklist.Items.Sum(i => i.RequestedQuantity * (i.Article?.WeightKg ?? 0m)),
@@ -87,6 +116,18 @@ public class TransportService : ITransportService
         {
             throw new BusinessRuleException(
                 $"Överlast: Plocklista {picklist.PicklistNumber} väger {totalWeightKg:0.##} kg, vilket överskrider fordonets maxlast på {request.VehicleMaxWeightKg:0.##} kg ({request.VehicleName}). Välj ett tyngre fordon eller dela upp leveransen.");
+        }
+
+        var existingActiveTransport = await _db.TransportOrders
+            .AsNoTracking()
+            .Where(t => t.PicklistId == picklist.Id && t.Status != TransportStatus.Levererad)
+            .Select(t => t.TransportNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existingActiveTransport is not null)
+        {
+            throw new ConflictException(
+                $"Plocklista {picklist.PicklistNumber} är redan bokad på transport {existingActiveTransport}. Kvittera eller använd den befintliga transporten.");
         }
 
         var transportNumber = await GenerateTransportNumberAsync(cancellationToken);
@@ -153,7 +194,20 @@ public class TransportService : ITransportService
         if ((int)request.TargetStatus < (int)transport.Status)
         {
             throw new BusinessRuleException(
-                $"Kan inte ändra transportstatus bakåt från '{transport.Status}' till '{request.TargetStatus}'.");
+                $"Kan inte ändra transportstatus bakåt från '{TransportLabel(transport.Status)}' till '{TransportLabel(request.TargetStatus)}'.");
+        }
+
+        if (request.TargetStatus == transport.Status)
+        {
+            throw new BusinessRuleException(
+                $"Transport {transport.TransportNumber} har redan status '{TransportLabel(transport.Status)}'.");
+        }
+
+        // Material can only be loaded, driven or delivered once the picklist is physically packed.
+        if (transport.Picklist is not null && !LoadablePicklistStatuses.Contains(transport.Picklist.Status))
+        {
+            throw new BusinessRuleException(
+                $"Plocklista {transport.Picklist.PicklistNumber} är inte packad än (status: {PicklistLabel(transport.Picklist.Status)}). Markera plocklistan som packad innan transporten lastas eller kvitteras.");
         }
 
         var performedBy = string.IsNullOrWhiteSpace(request.PerformedBy) ? transport.DriverName : request.PerformedBy.Trim();
@@ -163,7 +217,7 @@ public class TransportService : ITransportService
             if (string.IsNullOrWhiteSpace(request.RecipientSignature))
             {
                 throw new BusinessRuleException(
-                    "Mottagarsignatur (recipientSignature) krävs för att kvittera leverans.");
+                    "Mottagarens namn (signatur) krävs för att kvittera leveransen.");
             }
 
             transport.RecipientSignature = request.RecipientSignature.Trim();
@@ -231,6 +285,19 @@ public class TransportService : ITransportService
 
         return transport.ToDto();
     }
+
+    private static string PicklistLabel(PicklistStatus status) => status switch
+    {
+        PicklistStatus.AiGranskad => "AI-granskad",
+        PicklistStatus.UnderPlock => "Under plock",
+        _ => status.ToString()
+    };
+
+    private static string TransportLabel(TransportStatus status) => status switch
+    {
+        TransportStatus.UnderTransport => "Under transport",
+        _ => status.ToString()
+    };
 
     private async Task<string> GenerateTransportNumberAsync(CancellationToken cancellationToken)
     {
