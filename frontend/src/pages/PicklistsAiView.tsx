@@ -887,16 +887,16 @@ export function PicklistsAiView({
         {/* ------------------------------------------------------------------ */}
         <aside
           aria-label="Plocklistor"
-          className="flex min-w-0 flex-col overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] 2xl:col-span-3"
+          className="flex min-w-0 flex-col overflow-hidden rounded-xs border border-line bg-white xl:sticky xl:top-[64px] xl:col-span-4 xl:max-h-[calc(100vh-84px)] 2xl:col-span-3"
         >
-          <div className="border-b border-[#D9DDD9] bg-[#F7F8F7] p-3">
+          <div className="border-b border-line bg-paper-2 p-3">
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <label htmlFor="picklist-search" className="sr-only">
                   Sök plocklista
                 </label>
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]"
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-4"
                   aria-hidden="true"
                 />
                 <input
@@ -912,7 +912,7 @@ export function PicklistsAiView({
                     type="button"
                     onClick={() => setSearch('')}
                     aria-label="Rensa sökning"
-                    className={`absolute top-1/2 right-1 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-[#6B7280] hover:text-[#111827] ${focusRing}`}
+                    className={`absolute top-1/2 right-1 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-xs text-ink-4 hover:text-ink ${focusRing}`}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -945,16 +945,16 @@ export function PicklistsAiView({
                     aria-pressed={active}
                     title={f.description}
                     onClick={() => setFilter(f.key)}
-                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${focusRing} ${
+                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-xs border px-2.5 text-xs font-medium transition-colors ${focusRing} ${
                       active
-                        ? 'border-[#134E4A] bg-[#134E4A] text-white'
-                        : 'border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F3F4F2]'
+                        ? 'border-ink bg-marker font-semibold text-ink'
+                        : 'border-line-strong bg-white text-ink-2 hover:bg-paper-3'
                     }`}
                   >
                     {f.label}
                     <span
-                      className={`rounded-full px-1.5 text-[11px] tabular-nums ${
-                        active ? 'bg-white/20 text-white' : 'bg-[#ECEEEB] text-[#374151]'
+                      className={`px-0.5 text-xs ${
+                        active ? 'text-ink' : 'text-ink-4'
                       }`}
                     >
                       {filterCounts[f.key]}
@@ -965,11 +965,11 @@ export function PicklistsAiView({
             </div>
           </div>
 
-          <ul className="max-h-80 divide-y divide-[#E8EBE8] overflow-y-auto xl:max-h-none">
+          <ul className="max-h-80 divide-y divide-line-soft overflow-y-auto xl:max-h-none">
             {filteredList.length === 0 ? (
-              <li className="p-6 text-center text-xs text-[#4B5563]">
-                <ClipboardList className="mx-auto mb-2 h-5 w-5 text-[#6B7280]" aria-hidden="true" />
-                <p className="font-medium text-[#111827]">
+              <li className="p-6 text-center text-xs text-ink-3">
+                <ClipboardList className="mx-auto mb-2 h-5 w-5 text-ink-4" aria-hidden="true" />
+                <p className="font-medium text-ink">
                   {list.length === 0 && !search
                     ? 'Inga plocklistor ännu'
                     : 'Inga plocklistor matchar'}
@@ -986,7 +986,7 @@ export function PicklistsAiView({
                       setSearch('')
                       setFilter('all')
                     }}
-                    className={`mt-2 rounded px-1 font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                    className={`mt-2 rounded-xs px-1 font-medium text-ink hover:underline ${focusRing}`}
                   >
                     Visa alla plocklistor
                   </button>
@@ -1002,30 +1002,30 @@ export function PicklistsAiView({
                       type="button"
                       onClick={() => selectPicklist(pl.id)}
                       aria-current={selected ? 'true' : undefined}
-                      className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none focus-visible:ring-inset ${
+                      className={`block w-full border-l-[3px] px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none focus-visible:ring-inset ${
                         selected
-                          ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
-                          : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
+                          ? 'border-l-ink bg-marker-soft'
+                          : 'border-l-transparent bg-white hover:bg-paper-2'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="font-mono text-xs font-medium text-[#374151]">
+                        <span className="font-mono text-xs font-medium text-ink-2">
                           {pl.picklistNumber}
                         </span>
                         <PicklistPhaseBadge phase={plPhase} size="sm" />
                       </div>
-                      <p className="mt-1.5 truncate text-[13px] font-medium text-[#111827]">
+                      <p className="mt-1.5 truncate text-[13px] font-medium text-ink">
                         {pl.title}
                       </p>
-                      <p className="mt-0.5 truncate text-[11.5px] text-[#4B5563]">
+                      <p className="mt-0.5 truncate text-xs text-ink-3">
                         {pl.projectCode} · {pl.projectName}
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-[#4B5563] tabular-nums">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-ink-3 tabular-nums">
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="h-3 w-3" aria-hidden="true" />
                           Behövs {formatDate(pl.neededByDate)}
                         </span>
-                        <span className="font-medium whitespace-nowrap text-[#111827]">
+                        <span className="font-medium whitespace-nowrap text-ink">
                           {formatSek(pl.totalCostSek)}
                         </span>
                       </div>
@@ -1042,8 +1042,8 @@ export function PicklistsAiView({
         {/* ------------------------------------------------------------------ */}
         <div ref={detailTopRef} className="min-w-0 scroll-mt-20 space-y-5 xl:col-span-8 2xl:col-span-9">
           {effectiveSelectedId === null ? (
-            <div className="rounded-[6px] border border-dashed border-[#CFD5D2] bg-white p-10 text-center text-xs text-[#4B5563]">
-              <p className="font-medium text-[#111827]">Ingen plocklista vald</p>
+            <div className="rounded-xs border border-dashed border-line-strong bg-white p-10 text-center text-xs text-ink-3">
+              <p className="font-medium text-ink">Ingen plocklista vald</p>
               <p className="mt-1">Välj en lista eller skapa en ny för att beställa material.</p>
             </div>
           ) : !detail ? (
@@ -1055,10 +1055,10 @@ export function PicklistsAiView({
               />
             ) : (
               <div
-                className="flex items-center justify-center gap-2 rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-xs text-[#4B5563]"
+                className="flex items-center justify-center gap-2 rounded-xs border border-line bg-white p-10 text-xs text-ink-3"
                 role="status"
               >
-                <Loader2 className="h-4 w-4 animate-spin text-[#134E4A]" />
+                <Loader2 className="h-4 w-4 animate-spin text-ink" />
                 Hämtar plocklistan…
               </div>
             )
@@ -1067,27 +1067,27 @@ export function PicklistsAiView({
               {/* Header */}
               <section
                 aria-labelledby="picklist-title"
-                className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white"
+                className="overflow-hidden rounded-xs border border-line bg-white"
               >
                 <div className="p-4 sm:p-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-xs font-medium text-[#374151]">
+                        <span className="font-mono text-xs font-medium text-ink-2">
                           {detail.picklistNumber}
                         </span>
                         {phase && <PicklistPhaseBadge phase={phase} />}
                       </div>
-                      <h2 id="picklist-title" className="text-lg font-semibold text-[#111827]">
+                      <h2 id="picklist-title" className="text-lg font-semibold text-ink">
                         {detail.title}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[#4B5563]">
+                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-ink-3">
                         <button
                           type="button"
                           onClick={() =>
                             onNavigate({ page: 'projects', projectId: detail.project.id })
                           }
-                          className={`rounded font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                          className={`rounded-xs font-medium text-ink hover:underline ${focusRing}`}
                         >
                           {detail.project.code} · {detail.project.name}
                         </button>
@@ -1104,7 +1104,7 @@ export function PicklistsAiView({
                       </div>
                       {detail.project.kmaStatus !== 'Godkänd' && (
                         <p
-                          className="inline-flex items-center gap-1 text-[11.5px] text-[#4B5563]"
+                          className="inline-flex items-center gap-1 text-xs text-ink-3"
                           title="Gäller projektet, inte plocklistan. Öppna projektet för att se vilka KMA-punkter som är öppna."
                         >
                           <Info className="h-3 w-3" aria-hidden="true" />
@@ -1112,23 +1112,23 @@ export function PicklistsAiView({
                         </p>
                       )}
                       {detail.notes && (
-                        <p className="pt-1 text-xs text-[#374151]">
-                          <span className="font-medium text-[#111827]">Notering:</span>{' '}
+                        <p className="pt-1 text-xs text-ink-2">
+                          <span className="font-medium text-ink">Notering:</span>{' '}
                           {detail.notes}
                         </p>
                       )}
                     </div>
 
-                    <dl className="flex shrink-0 divide-x divide-[#D9DDD9] self-start rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] tabular-nums">
+                    <dl className="flex shrink-0 divide-x divide-line self-start rounded-xs border border-line bg-paper-2 tabular-nums">
                       <div className="px-3.5 py-2 text-right">
-                        <dt className="text-[11px] font-medium text-[#4B5563]">Vikt</dt>
-                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                        <dt className="text-xs font-medium text-ink-3">Vikt</dt>
+                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                           {formatWeight(detail.totalWeightKg)}
                         </dd>
                       </div>
                       <div className="px-3.5 py-2 text-right">
-                        <dt className="text-[11px] font-medium text-[#4B5563]">Materialvärde</dt>
-                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                        <dt className="text-xs font-medium text-ink-3">Materialvärde</dt>
+                        <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                           {formatSek(detail.totalCostSek)}
                         </dd>
                       </div>
@@ -1136,8 +1136,8 @@ export function PicklistsAiView({
                   </div>
 
                   {/* Progress track */}
-                  <div className="mt-5 border-t border-[#E8EBE8] pt-4">
-                    <p className="text-xs font-medium text-[#374151] sm:hidden">
+                  <div className="mt-5 border-t border-line-soft pt-4">
+                    <p className="text-xs font-medium text-ink-2 sm:hidden">
                       {currentStep < WORKFLOW_STEPS.length
                         ? `Steg ${currentStep + 1} av ${WORKFLOW_STEPS.length}: ${WORKFLOW_STEPS[currentStep].label}`
                         : 'Alla steg klara'}
@@ -1158,28 +1158,28 @@ export function PicklistsAiView({
                               <span
                                 aria-hidden="true"
                                 className={`absolute top-2.5 left-1/2 h-[2px] w-full ${
-                                  isDone ? 'bg-[#134E4A]' : 'bg-[#D9DDD9]'
+                                  isDone ? 'bg-brand' : 'bg-line'
                                 }`}
                               />
                             )}
                             <span
-                              className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold ${
+                              className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${
                                 isCurrent
-                                  ? 'bg-[#134E4A] text-white ring-4 ring-[#134E4A]/15'
+                                  ? 'bg-marker text-ink ring-2 ring-ink'
                                   : isDone
-                                    ? 'bg-[#134E4A] text-white'
-                                    : 'border border-[#CFD5D2] bg-white text-[#4B5563]'
+                                    ? 'bg-brand text-white'
+                                    : 'border border-line-strong bg-white text-ink-3'
                               }`}
                             >
                               {isDone ? <Check className="h-3 w-3" aria-label="klart" /> : idx + 1}
                             </span>
                             <span
-                              className={`mt-1.5 hidden px-1 text-[11.5px] whitespace-nowrap sm:block ${
+                              className={`mt-1.5 hidden px-1 text-xs whitespace-nowrap sm:block ${
                                 isCurrent
-                                  ? 'font-semibold text-[#111827]'
+                                  ? 'font-semibold text-ink'
                                   : isDone
-                                    ? 'font-medium text-[#374151]'
-                                    : 'text-[#4B5563]'
+                                    ? 'font-medium text-ink-2'
+                                    : 'text-ink-3'
                               }`}
                             >
                               {step.label}
@@ -1196,19 +1196,19 @@ export function PicklistsAiView({
                   <div
                     className={`flex flex-col gap-3 border-t px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between ${
                       phase.tone === 'danger'
-                        ? 'border-[#F1C4C4] bg-[#FEF6F6]'
+                        ? 'border-danger-line bg-danger-soft'
                         : phase.tone === 'attention'
-                          ? 'border-[#F3E3BC] bg-[#FFFCF3]'
-                          : 'border-[#D9DDD9] bg-[#F7F8F7]'
+                          ? 'border-warn-line bg-warn-softer'
+                          : 'border-line bg-paper-2'
                     }`}
                   >
                     <div className="min-w-0 text-xs">
-                      <p className="font-semibold text-[#111827]">
+                      <p className="font-semibold text-ink">
                         {phase.key === 'delivered' ? 'Klart' : 'Nästa steg'}
                       </p>
-                      <p className="mt-0.5 leading-relaxed text-[#374151]">{phase.hint}</p>
+                      <p className="mt-0.5 leading-relaxed text-ink-2">{phase.hint}</p>
                       {shortageItems.length > 0 && (
-                        <p className="mt-1 inline-flex items-start gap-1 font-medium text-[#B45309]">
+                        <p className="mt-1 inline-flex items-start gap-1 font-medium text-warn">
                           <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                           {shortageItems.length === 1
                             ? `${shortageItems[0].articleName} finns inte i tillräckligt antal i lagret.`
@@ -1270,28 +1270,28 @@ export function PicklistsAiView({
               {(detail.transports.length > 0 || detail.movements.length > 0) && (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                   {detail.transports.length > 0 && (
-                    <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                      <div className="flex items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-2.5">
-                        <h3 className="text-xs font-semibold text-[#111827]">
+                    <section className="overflow-hidden rounded-xs border border-line bg-white">
+                      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+                        <h3 className="text-xs font-semibold text-ink">
                           Transporter ({detail.transports.length})
                         </h3>
                         <button
                           type="button"
                           onClick={() => onNavigate({ page: 'transports' })}
-                          className={`inline-flex items-center gap-1 rounded text-xs font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                          className={`inline-flex items-center gap-1 rounded-xs text-xs font-medium text-ink hover:underline ${focusRing}`}
                         >
                           Visa transporter
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </div>
-                      <ul className="divide-y divide-[#E8EBE8]">
+                      <ul className="divide-y divide-line-soft">
                         {detail.transports.map((tr) => (
                           <li key={tr.id} className="px-4 py-2.5 text-xs">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-[#374151]">{tr.transportNumber}</span>
+                              <span className="font-mono text-ink-2">{tr.transportNumber}</span>
                               <TransportStatusBadge status={tr.status} />
                             </div>
-                            <p className="mt-1 truncate text-[11.5px] text-[#4B5563]">
+                            <p className="mt-1 truncate text-xs text-ink-3">
                               {tr.vehicleName} · {tr.driverName} · {formatDate(tr.plannedDate)}
                             </p>
                           </li>
@@ -1301,16 +1301,16 @@ export function PicklistsAiView({
                   )}
 
                   {detail.movements.length > 0 && (
-                    <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                      <div className="border-b border-[#D9DDD9] px-4 py-2.5">
-                        <h3 className="text-xs font-semibold text-[#111827]">
+                    <section className="overflow-hidden rounded-xs border border-line bg-white">
+                      <div className="border-b border-line px-4 py-2.5">
+                        <h3 className="text-xs font-semibold text-ink">
                           Lagerhändelser ({detail.movements.length})
                         </h3>
-                        <p className="text-[11px] text-[#4B5563]">
+                        <p className="text-xs text-ink-3">
                           Reservation vid godkännande, uttag vid utskick, retur vid återlämning.
                         </p>
                       </div>
-                      <ul className="max-h-56 divide-y divide-[#E8EBE8] overflow-y-auto">
+                      <ul className="max-h-56 divide-y divide-line-soft overflow-y-auto">
                         {detail.movements.map((mv) => (
                           <li
                             key={mv.id}
@@ -1319,15 +1319,15 @@ export function PicklistsAiView({
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <StockMovementBadge type={mv.movementType} />
-                                <span className="truncate text-[11.5px] text-[#111827]">
+                                <span className="truncate text-xs text-ink">
                                   {mv.articleName}
                                 </span>
                               </div>
-                              <p className="mt-0.5 truncate text-[11px] text-[#4B5563]">
+                              <p className="mt-0.5 truncate text-xs text-ink-3">
                                 {mv.performedBy} · {formatShortDateTime(mv.createdAt)}
                               </p>
                             </div>
-                            <span className="shrink-0 font-mono font-semibold whitespace-nowrap text-[#111827] tabular-nums">
+                            <span className="shrink-0 font-mono font-semibold whitespace-nowrap text-ink tabular-nums">
                               {mv.quantityDelta > 0 ? '+' : ''}
                               {formatNumber(mv.quantityDelta)} {mv.unit}
                             </span>
@@ -1421,8 +1421,8 @@ export function PicklistsAiView({
             onCancel={() => setDialog(null)}
             onConfirm={() => void confirmOverride()}
           >
-            <div className="flex items-start gap-2.5 rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] p-3 text-[#7F1D1D]">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 rounded-xs border border-danger-line bg-danger-soft p-3 text-danger-ink">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
               <div>
                 <p>Normalt ska kritiska problem åtgärdas eller avvisas med motivering först:</p>
                 <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
@@ -1433,7 +1433,7 @@ export function PicklistsAiView({
               </div>
             </div>
             <div>
-              <label htmlFor="override-note" className="block font-medium text-[#111827]">
+              <label htmlFor="override-note" className="block font-medium text-ink">
                 Varför godkänns listan ändå? *
               </label>
               <textarea
@@ -1444,7 +1444,7 @@ export function PicklistsAiView({
                 placeholder="t.ex. Skruv finns redan på arbetsplatsen enligt platschef"
                 className={`mt-1 w-full px-3 py-2 ${inputBase}`}
               />
-              <p className="mt-1 text-[11px] text-[#4B5563]">
+              <p className="mt-1 text-xs text-ink-3">
                 Motiveringen sparas med godkännandet, i ditt namn ({operatorName}).
               </p>
             </div>
@@ -1471,11 +1471,11 @@ export function PicklistsAiView({
               </li>
               <li>får KMA-plattformen information om säkerhetsdatablad och miljöklassning.</li>
             </ul>
-            <p className="font-medium text-[#111827]">
+            <p className="font-medium text-ink">
               Steget kan inte ångras. Överblivet material registreras senare som retur.
             </p>
             {detail.transports.length === 0 && (
-              <p className="flex items-start gap-1.5 text-[#4B5563]">
+              <p className="flex items-start gap-1.5 text-ink-3">
                 <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Ingen transport är bokad för listan. Avbryt och välj ”Boka transport” om
                 materialet ska köras ut.

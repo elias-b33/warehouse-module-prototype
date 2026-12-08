@@ -257,7 +257,7 @@ export function DashboardView({
         className="overflow-hidden rounded-xs border border-line bg-white"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 id="todo-heading" className="text-sm font-semibold text-ink">
+          <h2 id="todo-heading" className="text-sm font-bold text-ink">
             Att göra nu
           </h2>
           <p className="text-xs text-ink-3">
@@ -317,86 +317,44 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Key figures */}
-      <section aria-label="Nyckeltal" className="overflow-hidden rounded-xs border border-line bg-white">
-        <div className="grid grid-cols-1 gap-px bg-paper-3 sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-white">
-          <button
-            type="button"
+      {/* Key figures — one ruled strip, like the title block on a drawing */}
+      <section aria-label="Nyckeltal" className="border border-ink bg-white">
+        <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4 [&>*]:bg-white">
+          <KeyFigure
+            label="Pågående plocklistor"
+            value={String(kpis.openPicklists)}
             onClick={() => onNavigate({ page: 'picklists' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
-          >
-            <p className="text-xs font-semibold text-ink-3">
-              Pågående plocklistor
-            </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
-              {kpis.openPicklists}
-            </p>
-            <p className="mt-1.5 text-xs text-ink-3">
-              {kpis.openCriticalFindings > 0 ? (
-                <span className="font-medium text-danger">
+            note={
+              kpis.openCriticalFindings > 0 ? (
+                <span className="font-semibold text-danger">
                   {pluralizeSv(kpis.openCriticalFindings, 'kritisk avvikelse', 'kritiska avvikelser')}
                 </span>
+              ) : kpis.picklistsAwaitingAiReview > 0 ? (
+                `${kpis.picklistsAwaitingAiReview} ej kontrollerad${kpis.picklistsAwaitingAiReview === 1 ? '' : 'e'}`
               ) : (
-                'Inga kritiska avvikelser'
-              )}
-              {' · '}
-              {kpis.picklistsAwaitingAiReview > 0
-                ? `${kpis.picklistsAwaitingAiReview} ej kontrollerad${kpis.picklistsAwaitingAiReview === 1 ? '' : 'e'}`
-                : 'alla kontrollerade'}
-            </p>
-          </button>
-
-          <button
-            type="button"
+                'Alla kontrollerade'
+              )
+            }
+          />
+          <KeyFigure
+            label="Lågt lagersaldo"
+            value={String(kpis.lowStockArticleCount)}
+            valueClassName={kpis.lowStockArticleCount > 0 ? 'text-danger' : undefined}
             onClick={() => onNavigate({ page: 'inventory', lowStockOnly: true })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
-          >
-            <p className="text-xs font-semibold text-ink-3">
-              Lågt lagersaldo
-            </p>
-            <p
-              className={`mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap tabular-nums ${
-                kpis.lowStockArticleCount > 0 ? 'text-danger' : 'text-ink'
-              }`}
-            >
-              {kpis.lowStockArticleCount}
-            </p>
-            <p className="mt-1.5 text-xs text-ink-3">
-              {kpis.lowStockArticleCount === 1 ? 'artikel' : 'artiklar'} under
-              beställningspunkt
-            </p>
-          </button>
-
-          <button
-            type="button"
+            note={`${kpis.lowStockArticleCount === 1 ? 'artikel' : 'artiklar'} att beställa`}
+          />
+          <KeyFigure
+            label="Transporter ej levererade"
+            value={String(kpis.plannedTransports)}
             onClick={() => onNavigate({ page: 'transports' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
-          >
-            <p className="text-xs font-semibold text-ink-3">
-              Transporter ej levererade
-            </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
-              {kpis.plannedTransports}
-            </p>
-            <p className="mt-1.5 text-xs text-ink-3">Bokade eller på väg</p>
-          </button>
-
-          <button
-            type="button"
+            note="Bokade eller på väg"
+          />
+          <KeyFigure
+            label="Materialkostnad (netto)"
+            value={formatSek(netCostTotal)}
             onClick={() => onNavigate({ page: 'economy' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
-          >
-            <p className="text-xs font-semibold text-ink-3">
-              Materialkostnad (netto)
-            </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
-              {formatSek(netCostTotal)}
-            </p>
-            <p className="mt-1.5 text-xs text-ink-3 tabular-nums">
-              {formatPercent(netPct)} av {formatSek(kpis.totalBudgetSek)} ·{' '}
-              {formatSek(kpis.totalReservedSek)} reserverat
-            </p>
-          </button>
+            note={`${formatPercent(netPct)} av budget ${formatSek(kpis.totalBudgetSek)}`}
+          />
         </div>
       </section>
 
@@ -405,7 +363,7 @@ export function DashboardView({
           {/* Picklists */}
           <section className="overflow-hidden rounded-xs border border-line bg-white">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="text-[13px] font-semibold text-ink">
+              <h2 className="text-sm font-bold text-ink">
                 Senaste plocklistor
               </h2>
               <button
@@ -504,7 +462,7 @@ export function DashboardView({
           {/* Project budgets */}
           <section className="overflow-hidden rounded-xs border border-line bg-white">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
+              <h2 className="inline-flex items-center gap-1 text-sm font-bold text-ink">
                 Projekt: budget och KMA
                 <InfoTip label="Hur räknas budgetutnyttjandet?" align="right">
                   Använt = förbrukat (netto) plus reserverat, i procent av
@@ -607,7 +565,7 @@ export function DashboardView({
           {/* Low stock */}
           <section className="overflow-hidden rounded-xs border border-line bg-white">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
+              <h2 className="inline-flex items-center gap-1 text-sm font-bold text-ink">
                 Lågt lagersaldo
                 <InfoTip label="Vad är beställningspunkt?" align="right">
                   {GLOSSARY.bestallningspunkt}
@@ -664,7 +622,7 @@ export function DashboardView({
           {/* Activity */}
           <section className="overflow-hidden rounded-xs border border-line bg-white">
             <div className="border-b border-line px-4 py-3">
-              <h2 className="text-[13px] font-semibold text-ink">
+              <h2 className="text-sm font-bold text-ink">
                 Senaste händelser
               </h2>
             </div>
@@ -731,5 +689,37 @@ export function DashboardView({
         </div>
       </div>
     </div>
+  )
+}
+
+function KeyFigure({
+  label,
+  value,
+  note,
+  onClick,
+  valueClassName = 'text-ink',
+}: {
+  label: string
+  value: string
+  note: ReactNode
+  onClick: () => void
+  valueClassName?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group min-w-0 px-4 py-3.5 text-left transition-colors hover:!bg-paper-2 sm:px-5"
+    >
+      <span className="block text-xs font-medium text-ink-3">{label}</span>
+      <span
+        className={`mt-1 block truncate text-2xl leading-tight font-bold tabular-nums lg:text-[28px] ${valueClassName}`}
+      >
+        {value}
+      </span>
+      <span className="mt-1 block text-xs text-ink-3 tabular-nums group-hover:text-ink">
+        {note}
+      </span>
+    </button>
   )
 }

@@ -411,7 +411,7 @@ export function ProjectsKmaView({
                       aria-current={isSelected ? 'true' : undefined}
                       className={`block w-full border-l-[3px] px-4 py-3.5 text-left transition-colors ${
                         isSelected
-                          ? 'border-l-ink bg-brand/[0.06]'
+                          ? 'border-l-ink bg-marker-soft'
                           : 'border-l-transparent bg-white hover:bg-paper-2'
                       }`}
                     >
@@ -613,8 +613,8 @@ export function ProjectsKmaView({
                           onClick={() => setKmaCategoryFilter(cat)}
                           className={`rounded-xs px-2.5 py-1 text-xs font-medium transition-colors ${
                             kmaCategoryFilter === cat
-                              ? 'bg-brand text-white'
-                              : 'text-ink-2 hover:text-ink'
+                              ? 'bg-marker font-semibold text-ink'
+                              : 'text-ink-2 hover:bg-paper-3 hover:text-ink'
                           }`}
                         >
                           {cat || 'Alla'}{' '}
@@ -698,8 +698,8 @@ export function ProjectsKmaView({
                                         ? st === 'ÅtgärdKrävs'
                                           ? 'bg-danger font-semibold text-white'
                                           : st === 'Godkänd'
-                                            ? 'bg-brand font-semibold text-white'
-                                            : 'bg-warn-soft font-semibold text-warn-strong ring-1 ring-warn-line'
+                                            ? 'bg-ok font-semibold text-white'
+                                            : 'bg-warn-soft font-semibold text-warn-ink ring-1 ring-warn'
                                         : 'text-ink-2 hover:bg-white hover:text-ink'
                                     }`}
                                   >

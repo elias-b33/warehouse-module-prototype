@@ -81,6 +81,7 @@ function ByggKmaShell() {
 
   // One-shot intents that should not live in the URL
   const [openCreatePicklist, setOpenCreatePicklist] = useState(false)
+  const [createForProjectId, setCreateForProjectId] = useState<number | undefined>()
   const [bookTransportPicklistId, setBookTransportPicklistId] = useState<
     number | undefined
   >()
@@ -211,7 +212,10 @@ function ByggKmaShell() {
 
   const handleNavigate = useCallback(
     (intent: NavigationIntent) => {
-      if (intent.openCreatePicklist) setOpenCreatePicklist(true)
+      if (intent.openCreatePicklist) {
+        setOpenCreatePicklist(true)
+        setCreateForProjectId(intent.createForProjectId)
+      }
       if (intent.bookTransportPicklistId !== undefined) {
         setBookTransportPicklistId(intent.bookTransportPicklistId)
       }
@@ -231,6 +235,18 @@ function ByggKmaShell() {
     },
     [replaceRoute],
   )
+
+  const handleSelectedPicklistChange = useCallback(
+    (picklistId: number | null) => {
+      replaceRoute({ page: 'picklists', id: picklistId ?? undefined })
+    },
+    [replaceRoute],
+  )
+
+  const handleConsumedCreateTrigger = useCallback(() => {
+    setOpenCreatePicklist(false)
+    setCreateForProjectId(undefined)
+  }, [])
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
@@ -330,7 +346,9 @@ function ByggKmaShell() {
             <PicklistsAiView
               initialPicklistId={route.id}
               openCreateInitially={openCreatePicklist}
-              onConsumedCreateTrigger={() => setOpenCreatePicklist(false)}
+              createForProjectId={createForProjectId}
+              onConsumedCreateTrigger={handleConsumedCreateTrigger}
+              onSelectedPicklistChange={handleSelectedPicklistChange}
               operatorName={operator.name}
               refreshSignal={refreshSignal}
               onDataMutated={handleDataMutated}

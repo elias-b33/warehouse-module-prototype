@@ -11,9 +11,8 @@
 */
 @theme {
   --font-sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* IDs like PL-2026-001 use the text face with tabular figures, not a code font */
+  /* IDs like PL-2026-001 use the text face, not a code font */
   --font-mono: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, sans-serif;
-  --font-mono--font-feature-settings: "tnum";
   --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   /* Surfaces */
@@ -88,7 +87,6 @@
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: "ss01";
   }
 
   ::selection {
@@ -114,7 +112,6 @@
 pre.font-mono,
 code.font-mono {
   font-family: var(--font-code);
-  font-feature-settings: normal;
 }
 
 /* Visible keyboard focus everywhere (mouse clicks stay clean via :focus-visible) */
@@ -139,8 +136,13 @@ code.font-mono {
   }
 }
 
+/*
+  Schibsted Grotesk's tabular figures (tnum) also widen "," and "." to figure width,
+  which tears Swedish decimals and dates apart ("279 , 9 kg", "10 dec . 2026").
+  Numbers therefore use proportional figures; numeric columns stay right-aligned.
+*/
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: normal;
 }
 
 ::-webkit-scrollbar {

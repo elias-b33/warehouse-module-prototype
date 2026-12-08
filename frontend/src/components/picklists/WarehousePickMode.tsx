@@ -165,8 +165,8 @@ export function WarehousePickMode({
   }
 
   const shellClass = darkFloor
-    ? 'border-[#2B3236] bg-[#121618] text-zinc-100'
-    : 'border-[#CFD5D2] bg-white text-[#111827]'
+    ? 'border-night-line bg-night text-zinc-100'
+    : 'border-line-strong bg-white text-ink'
   const dividerClass = darkFloor ? 'divide-zinc-800' : 'divide-zinc-200'
   const mutedText = darkFloor ? 'text-zinc-300' : 'text-zinc-600'
   const secondaryBtn = darkFloor
@@ -177,18 +177,18 @@ export function WarehousePickMode({
   return (
     <section
       aria-label="Plockläge för lagret"
-      className={`overflow-hidden rounded-[6px] border ${shellClass}`}
+      className={`overflow-hidden rounded-xs border ${shellClass}`}
     >
       {/* Header */}
       <div
         className={`border-b px-4 py-4 sm:px-5 ${
-          darkFloor ? 'border-zinc-800 bg-[#16191F]' : 'border-zinc-200 bg-[#FAFAFA]'
+          darkFloor ? 'border-zinc-800 bg-night-2' : 'border-zinc-200 bg-paper-2'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="flex flex-wrap items-center gap-2.5 text-sm font-bold">
-              <span className={darkFloor ? 'text-amber-400' : 'text-[#134E4A]'}>
+              <span className={darkFloor ? 'text-amber-400' : 'text-ink'}>
                 Plockläge
               </span>
               <span className="font-mono text-xs font-semibold tabular-nums">
@@ -206,7 +206,7 @@ export function WarehousePickMode({
               type="button"
               onClick={() => setDarkFloor((d) => !d)}
               aria-pressed={!darkFloor}
-              className={`inline-flex h-12 items-center gap-1.5 rounded-md border px-3 text-xs font-medium ${secondaryBtn} ${focusRing}`}
+              className={`inline-flex h-12 items-center gap-1.5 rounded-xs border px-3 text-xs font-medium ${secondaryBtn} ${focusRing}`}
             >
               {darkFloor ? (
                 <>
@@ -223,7 +223,7 @@ export function WarehousePickMode({
             <button
               type="button"
               onClick={onExitPickMode}
-              className={`inline-flex h-12 items-center gap-1.5 rounded-md border px-3 text-xs font-medium ${secondaryBtn} ${focusRing}`}
+              className={`inline-flex h-12 items-center gap-1.5 rounded-xs border px-3 text-xs font-medium ${secondaryBtn} ${focusRing}`}
             >
               <X className="h-4 w-4" aria-hidden="true" />
               Stäng plockläget
@@ -250,19 +250,19 @@ export function WarehousePickMode({
               value={scanInput}
               onChange={(e) => setScanInput(e.target.value)}
               placeholder="Skanna eller skriv artikelnr / hylla + Enter"
-              className={`h-12 w-full rounded-md border pr-4 pl-11 font-mono text-sm focus:outline-none ${
+              className={`h-12 w-full rounded-xs border pr-4 pl-11 font-mono text-sm focus:outline-none ${
                 darkFloor
-                  ? 'border-zinc-600 bg-[#0D0F12] text-white placeholder:text-zinc-400 focus:border-amber-400'
+                  ? 'border-zinc-600 bg-night text-white placeholder:text-zinc-400 focus:border-amber-400'
                   : 'border-zinc-400 bg-white text-zinc-950 placeholder:text-zinc-500 focus:border-zinc-900'
               }`}
             />
           </div>
           <button
             type="submit"
-            className={`h-12 rounded-md px-5 text-sm font-semibold whitespace-nowrap ${focusRing} ${
+            className={`h-12 rounded-xs px-5 text-sm font-semibold whitespace-nowrap ${focusRing} ${
               darkFloor
                 ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
-                : 'bg-[#134E4A] text-white hover:bg-[#0F3F3C]'
+                : 'bg-brand text-white hover:bg-brand-hover'
             }`}
           >
             Registrera
@@ -318,13 +318,13 @@ export function WarehousePickMode({
             >
               <div className="flex items-start gap-3 sm:gap-4">
                 <div
-                  className={`flex min-w-[92px] shrink-0 flex-col items-center justify-center rounded-md border px-2 py-2 text-center font-mono sm:min-w-[108px] ${
+                  className={`flex min-w-[92px] shrink-0 flex-col items-center justify-center rounded-xs border px-2 py-2 text-center font-mono sm:min-w-[108px] ${
                     darkFloor
                       ? 'border-amber-500/50 bg-zinc-900 text-amber-300'
                       : 'border-zinc-900 bg-zinc-900 text-amber-300'
                   }`}
                 >
-                  <span className="text-[10px] font-semibold tracking-widest text-zinc-300 uppercase">
+                  <span className="text-xs font-semibold text-zinc-300">
                     Hylla
                   </span>
                   <span className="text-base font-bold tracking-tight tabular-nums">
@@ -362,8 +362,8 @@ export function WarehousePickMode({
 
               <div className="flex shrink-0 flex-nowrap items-center gap-2 sm:justify-end">
                 <div
-                  className={`flex items-center overflow-hidden rounded-md border ${
-                    darkFloor ? 'border-zinc-600 bg-[#0D0F12]' : 'border-zinc-400 bg-white'
+                  className={`flex items-center overflow-hidden rounded-xs border ${
+                    darkFloor ? 'border-zinc-600 bg-night' : 'border-zinc-400 bg-white'
                   }`}
                 >
                   <button
@@ -411,12 +411,12 @@ export function WarehousePickMode({
                   type="button"
                   onClick={() => updateQty(item.id, item.requestedQuantity, item.requestedQuantity)}
                   aria-pressed={isComplete}
-                  className={`h-12 min-w-[112px] flex-1 rounded-md px-3 text-sm font-bold whitespace-nowrap sm:flex-none ${focusRing} ${
+                  className={`h-12 min-w-[112px] flex-1 rounded-xs px-3 text-sm font-bold whitespace-nowrap sm:flex-none ${focusRing} ${
                     isComplete
                       ? 'bg-emerald-600 text-white'
                       : darkFloor
                         ? 'bg-zinc-100 text-zinc-950 hover:bg-white'
-                        : 'bg-[#134E4A] text-white hover:bg-[#0F3F3C]'
+                        : 'bg-brand text-white hover:bg-brand-hover'
                   }`}
                 >
                   {isComplete ? '✓ Plockat' : 'Plocka allt'}
@@ -430,7 +430,7 @@ export function WarehousePickMode({
       {/* Footer */}
       <div
         className={`flex flex-col gap-3 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-          darkFloor ? 'border-zinc-800 bg-[#16191F]' : 'border-zinc-200 bg-[#FAFAFA]'
+          darkFloor ? 'border-zinc-800 bg-night-2' : 'border-zinc-200 bg-paper-2'
         }`}
       >
         <p className={`text-xs ${mutedText}`} role="status">
@@ -443,7 +443,7 @@ export function WarehousePickMode({
             type="button"
             onClick={pickAllItems}
             disabled={busy}
-            className={`inline-flex h-12 items-center gap-2 rounded-md border px-4 text-sm font-semibold disabled:opacity-50 ${secondaryBtn} ${focusRing}`}
+            className={`inline-flex h-12 items-center gap-2 rounded-xs border px-4 text-sm font-semibold disabled:opacity-50 ${secondaryBtn} ${focusRing}`}
           >
             <CheckCheck className="h-4 w-4" aria-hidden="true" />
             Plocka alla rader
@@ -452,7 +452,7 @@ export function WarehousePickMode({
             type="button"
             disabled={busy || !hasUnsavedChanges}
             onClick={() => void saveProgress()}
-            className={`inline-flex h-12 items-center gap-2 rounded-md border px-4 text-sm font-semibold disabled:opacity-50 ${secondaryBtn} ${focusRing}`}
+            className={`inline-flex h-12 items-center gap-2 rounded-xs border px-4 text-sm font-semibold disabled:opacity-50 ${secondaryBtn} ${focusRing}`}
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -465,7 +465,7 @@ export function WarehousePickMode({
             type="button"
             disabled={busy}
             onClick={handlePackClick}
-            className={`inline-flex h-12 items-center gap-2 rounded-md bg-[#134E4A] px-5 text-sm font-bold text-white hover:bg-[#0F3F3C] disabled:opacity-50 ${focusRing}`}
+            className={`inline-flex h-12 items-center gap-2 rounded-xs bg-brand px-5 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-50 ${focusRing}`}
           >
             {packing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -487,7 +487,7 @@ export function WarehousePickMode({
         onCancel={() => setConfirmPackOpen(false)}
         onConfirm={() => void finishPacking()}
       >
-        <ul className="space-y-1 rounded-[5px] border border-[#E5E8E5] bg-[#F7F8F7] p-2.5 tabular-nums">
+        <ul className="space-y-1 rounded-xs border border-line-soft bg-paper-2 p-2.5 tabular-nums">
           {incompleteItems.map((item) => (
             <li key={item.id} className="flex justify-between gap-3">
               <span className="min-w-0 truncate">
@@ -519,7 +519,7 @@ export function WarehousePickMode({
             skickas med det antal som har plockats.
           </p>
         )}
-        <p className="text-[#4B5563]">
+        <p className="text-ink-3">
           Saknas något i lagret? Välj ”Fortsätt plocka” och kontakta
           arbetsledningen innan listan packas.
         </p>

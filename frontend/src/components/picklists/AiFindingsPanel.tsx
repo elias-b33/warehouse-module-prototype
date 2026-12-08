@@ -72,9 +72,9 @@ const SEVERITY_LABEL: Record<FindingSeverity, string> = {
 
 function SeverityTag({ severity }: { severity: FindingSeverity }) {
   const styles: Record<FindingSeverity, string> = {
-    Kritisk: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
-    Varning: 'bg-[#FEF3C7] text-[#7C2D12]',
-    Förslag: 'bg-[#ECEEEB] text-[#374151]',
+    Kritisk: 'bg-danger-tint text-danger-strong font-semibold',
+    Varning: 'bg-warn-soft text-warn-ink',
+    Förslag: 'bg-paper-3 text-ink-2',
   }
   const Icon =
     severity === 'Kritisk'
@@ -85,7 +85,7 @@ function SeverityTag({ severity }: { severity: FindingSeverity }) {
   return (
     <span
       title={SEVERITY_EXPLANATIONS[severity]}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[11.5px] whitespace-nowrap ${styles[severity]}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-xs px-1.5 py-0.5 text-xs whitespace-nowrap ${styles[severity]}`}
     >
       <Icon className="h-3 w-3" aria-hidden="true" />
       {SEVERITY_LABEL[severity]}
@@ -205,20 +205,20 @@ export function AiFindingsPanel({
       id={FINDINGS_PANEL_ID}
       tabIndex={-1}
       aria-labelledby="review-panel-title"
-      className="scroll-mt-20 overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white focus:outline-none"
+      className="scroll-mt-20 overflow-hidden rounded-xs border border-line bg-white focus:outline-none"
     >
       {/* Header */}
-      <div className="border-b border-[#D9DDD9] px-4 py-3.5">
+      <div className="border-b border-line px-4 py-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h3
               id="review-panel-title"
-              className="flex items-center gap-1.5 text-[13px] font-semibold text-[#111827]"
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"
             >
-              <ScanSearch className="h-4 w-4 text-[#134E4A]" aria-hidden="true" />
+              <ScanSearch className="h-4 w-4 text-ink" aria-hidden="true" />
               Kontroll av materialet
             </h3>
-            <p className="mt-0.5 text-xs text-[#4B5563]">
+            <p className="mt-0.5 text-xs text-ink-3">
               {picklist.lastAiReviewedAt
                 ? `Senast kontrollerad ${formatDateTime(picklist.lastAiReviewedAt)}.`
                 : 'Hittar saknade tillbehör, fel dimensioner, miljö- och säkerhetskrav, lagerbrist och budgetrisker.'}
@@ -236,9 +236,9 @@ export function AiFindingsPanel({
                   className={btnSecondary}
                 >
                   {applyingBatch ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#134E4A]" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-ink" />
                   ) : (
-                    <CheckCheck className="h-3.5 w-3.5 text-[#134E4A]" />
+                    <CheckCheck className="h-3.5 w-3.5 text-ink" />
                   )}
                   Genomför alla ändringar ({counts.actionableOpen.length})
                 </button>
@@ -276,7 +276,7 @@ export function AiFindingsPanel({
         </div>
 
         {reviewOutdated && canEditLines && (
-          <p className="mt-3 flex items-start gap-2 rounded-[5px] border border-[#F3D9A4] bg-[#FFFBEB] px-3 py-2 text-xs text-[#7C2D12]">
+          <p className="mt-3 flex items-start gap-2 rounded-xs border border-warn-line bg-warn-softer px-3 py-2 text-xs text-warn-ink">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
               Raderna har ändrats sedan den senaste kontrollen. Kontrollera
@@ -286,7 +286,7 @@ export function AiFindingsPanel({
         )}
 
         {!canEditLines && (
-          <p className="mt-2 flex items-start gap-1.5 text-[11.5px] text-[#4B5563]">
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-3">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Listan är godkänd och raderna är låsta. Kvarvarande punkter kan
             kvitteras eller avvisas med motivering för KMA-loggen.
@@ -296,30 +296,30 @@ export function AiFindingsPanel({
 
       {/* Summary + filter */}
       {picklist.findings.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] bg-[#F7F8F7] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper-2 px-4 py-2.5">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
             {counts.openCount === 0 ? (
-              <span className="inline-flex items-center gap-1 font-medium text-[#134E4A]">
+              <span className="inline-flex items-center gap-1 font-medium text-ink">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Allt är hanterat
               </span>
             ) : (
               <>
-                <span className="font-medium text-[#374151]">Att hantera:</span>
+                <span className="font-medium text-ink-2">Att hantera:</span>
                 {counts.criticalOpen > 0 && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#B91C1C]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-danger">
                     <OctagonAlert className="h-3.5 w-3.5" aria-hidden="true" />
                     {pluralizeSv(counts.criticalOpen, 'kritiskt', 'kritiska')}
                   </span>
                 )}
                 {counts.warningOpen > 0 && (
-                  <span className="inline-flex items-center gap-1 font-medium text-[#92400E]">
+                  <span className="inline-flex items-center gap-1 font-medium text-warn-strong">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                     {pluralizeSv(counts.warningOpen, 'varning', 'varningar')}
                   </span>
                 )}
                 {counts.suggestionOpen > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[#4B5563]">
+                  <span className="inline-flex items-center gap-1 text-ink-3">
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                     {pluralizeSv(counts.suggestionOpen, 'förslag', 'förslag')}
                   </span>
@@ -331,7 +331,7 @@ export function AiFindingsPanel({
           <div
             role="tablist"
             aria-label="Visa punkter"
-            className="inline-flex rounded-[5px] border border-[#CFD5D2] bg-white p-0.5 text-xs"
+            className="inline-flex rounded-xs border border-line-strong bg-white p-0.5 text-xs"
           >
             {(
               [
@@ -345,10 +345,10 @@ export function AiFindingsPanel({
                 role="tab"
                 aria-selected={filter === key}
                 onClick={() => setFilter(key)}
-                className={`min-h-7 rounded-[4px] px-2.5 font-medium transition-colors ${focusRing} ${
+                className={`min-h-7 rounded-xs px-2.5 font-medium transition-colors ${focusRing} ${
                   filter === key
-                    ? 'bg-[#134E4A] text-white'
-                    : 'text-[#4B5563] hover:text-[#111827]'
+                    ? 'bg-marker font-semibold text-ink'
+                    : 'text-ink-3 hover:bg-paper-3 hover:text-ink'
                 }`}
               >
                 {label}
@@ -359,22 +359,22 @@ export function AiFindingsPanel({
       )}
 
       {/* Findings */}
-      <div className="divide-y divide-[#E8EBE8]">
+      <div className="divide-y divide-line-soft">
         {picklist.findings.length === 0 ? (
-          <div className="flex items-start gap-3 px-4 py-5 text-xs text-[#374151]">
+          <div className="flex items-start gap-3 px-4 py-5 text-xs text-ink-2">
             <ShieldCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#134E4A]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-ink"
               aria-hidden="true"
             />
             <div>
-              <p className="font-medium text-[#111827]">
+              <p className="font-medium text-ink">
                 {neverReviewed
                   ? 'Listan har inte kontrollerats ännu'
                   : reviewOutdated
                     ? 'Kontrollera listan igen efter ändringarna'
                     : 'Inga problem hittades'}
               </p>
-              <p className="mt-0.5 text-[#4B5563]">
+              <p className="mt-0.5 text-ink-3">
                 {neverReviewed
                   ? 'Kontrollen tar några sekunder och föreslår ändringar som du godkänner eller avvisar en i taget.'
                   : reviewOutdated
@@ -385,8 +385,8 @@ export function AiFindingsPanel({
           </div>
         ) : visibleFindings.length === 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs">
-            <p className="flex items-center gap-2.5 text-[#374151]">
-              <CheckCircle2 className="h-4 w-4 text-[#134E4A]" aria-hidden="true" />
+            <p className="flex items-center gap-2.5 text-ink-2">
+              <CheckCircle2 className="h-4 w-4 text-ink" aria-hidden="true" />
               {filter === 'open'
                 ? canEditLines
                   ? 'Alla punkter är hanterade. Listan kan godkännas.'
@@ -397,7 +397,7 @@ export function AiFindingsPanel({
               <button
                 type="button"
                 onClick={() => setFilter('resolved')}
-                className={`rounded px-1 font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                className={`rounded-xs px-1 font-medium text-ink hover:underline ${focusRing}`}
               >
                 Visa hanterade ({counts.resolvedCount})
               </button>
@@ -410,12 +410,12 @@ export function AiFindingsPanel({
             const canApply =
               canEditLines || finding.suggestedActionType === 'INFO_ONLY'
             const stripe = !isOpen
-              ? 'border-l-[#CFD5D2] bg-[#F7F8F7]/60'
+              ? 'border-l-line-strong bg-paper-2/60'
               : finding.severity === 'Kritisk'
-                ? 'border-l-[#B91C1C]'
+                ? 'border-l-danger'
                 : finding.severity === 'Varning'
-                  ? 'border-l-[#D97706]'
-                  : 'border-l-[#9CA3AF]'
+                  ? 'border-l-warn'
+                  : 'border-l-line-strong'
 
             return (
               <article
@@ -428,10 +428,10 @@ export function AiFindingsPanel({
                     <SeverityTag severity={finding.severity} />
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[11.5px] font-medium ${
+                      className={`inline-flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-xs font-medium ${
                         finding.resolutionStatus === 'Åtgärdad'
-                          ? 'bg-[#E6F4EE] text-[#134E4A]'
-                          : 'bg-[#ECEEEB] text-[#374151]'
+                          ? 'bg-ok-soft text-ok'
+                          : 'bg-paper-3 text-ink-2'
                       }`}
                     >
                       <Check className="h-3 w-3" aria-hidden="true" />
@@ -441,21 +441,21 @@ export function AiFindingsPanel({
                     </span>
                   )}
                   <FindingCategoryBadge category={finding.category} />
-                  <span className="text-[#9CA3AF]" aria-hidden="true">
+                  <span className="text-ink-5" aria-hidden="true">
                     ·
                   </span>
                   <span
-                    className="text-[11px] text-[#6B7280]"
+                    className="text-xs text-ink-4"
                     title={`${SOURCE_EXPLANATIONS[finding.source]} Säkerhet: ${Math.round(finding.confidence * 100)} %.`}
                   >
                     {SOURCE_LABELS[finding.source]}
                   </span>
                 </div>
 
-                <h4 className="mt-2 text-[13px] font-semibold text-[#111827]">
+                <h4 className="mt-2 text-[13px] font-semibold text-ink">
                   {humanizeSwedishText(finding.title)}
                 </h4>
-                <p className="mt-0.5 text-xs leading-relaxed text-[#4B5563]">
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
                   {humanizeSwedishText(finding.explanation)}
                 </p>
 
@@ -463,47 +463,47 @@ export function AiFindingsPanel({
                 {isOpen &&
                   finding.suggestedActionType !== 'INFO_ONLY' &&
                   (finding.targetArticleSku || finding.replacementArticleSku) && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[4px] border border-[#E5E8E5] bg-[#F7F8F7] px-3 py-1.5 text-[11.5px]">
-                      <span className="font-medium text-[#4B5563]">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xs border border-line-soft bg-paper-2 px-3 py-1.5 text-xs">
+                      <span className="font-medium text-ink-3">
                         Föreslagen ändring:
                       </span>
                       {finding.suggestedActionType === 'REPLACE_ARTICLE' ? (
                         <>
-                          <span className="font-mono text-[#991B1B] line-through">
+                          <span className="font-mono text-danger-strong line-through">
                             {finding.targetArticleSku}
                           </span>
                           <ArrowRight
-                            className="h-3 w-3 text-[#6B7280]"
+                            className="h-3 w-3 text-ink-4"
                             aria-label="byts mot"
                           />
-                          <span className="font-mono font-semibold text-[#134E4A]">
+                          <span className="font-mono font-semibold text-ink">
                             {finding.replacementArticleSku}
                           </span>
-                          <span className="text-[#111827]">
+                          <span className="text-ink">
                             {finding.replacementArticleName}
                           </span>
                         </>
                       ) : finding.suggestedActionType === 'ADD_ARTICLE' ? (
                         <>
-                          <span className="font-mono font-semibold text-[#134E4A]">
+                          <span className="font-mono font-semibold text-ink">
                             + {finding.targetArticleSku}
                           </span>
-                          <span className="text-[#111827]">
+                          <span className="text-ink">
                             {finding.targetArticleName}
                           </span>
                         </>
                       ) : (
                         <>
-                          <span className="font-mono text-[#374151]">
+                          <span className="font-mono text-ink-2">
                             {finding.targetArticleSku}
                           </span>
-                          <span className="text-[#111827]">
+                          <span className="text-ink">
                             {finding.targetArticleName}
                           </span>
                         </>
                       )}
                       {finding.suggestedQuantity !== null && (
-                        <span className="font-semibold text-[#111827] tabular-nums">
+                        <span className="font-semibold text-ink tabular-nums">
                           {finding.suggestedActionType === 'ADJUST_QTY'
                             ? '→ '
                             : ''}
@@ -538,7 +538,7 @@ export function AiFindingsPanel({
                           </span>
                         </button>
                       ) : (
-                        <span className="text-[11.5px] text-[#4B5563]">
+                        <span className="text-xs text-ink-3">
                           Ändringen kan inte göras eftersom listan redan är
                           godkänd.
                         </span>
@@ -561,15 +561,15 @@ export function AiFindingsPanel({
                           e.preventDefault()
                           void handleConfirmDismiss(finding)
                         }}
-                        className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] p-3"
+                        className="rounded-xs border border-line bg-paper-2 p-3"
                       >
                         <label
                           htmlFor={`dismiss-${finding.id}`}
-                          className="block text-xs font-medium text-[#374151]"
+                          className="block text-xs font-medium text-ink-2"
                         >
                           Varför är detta inte ett problem?
                         </label>
-                        <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                        <p className="mt-0.5 text-xs text-ink-4">
                           Motiveringen sparas i KMA-loggen tillsammans med ditt
                           namn.
                         </p>
@@ -615,12 +615,12 @@ export function AiFindingsPanel({
                 )}
 
                 {!isOpen && (
-                  <p className="mt-2 border-t border-[#E8EBE8] pt-2 text-[11.5px] text-[#4B5563]">
+                  <p className="mt-2 border-t border-line-soft pt-2 text-xs text-ink-3">
                     {finding.resolutionStatus === 'Åtgärdad'
                       ? 'Åtgärdad'
                       : 'Avvisad'}{' '}
                     av{' '}
-                    <span className="font-medium text-[#111827]">
+                    <span className="font-medium text-ink">
                       {finding.resolvedBy ?? 'användare'}
                     </span>{' '}
                     {formatDateTime(finding.resolvedAt)}
@@ -636,15 +636,15 @@ export function AiFindingsPanel({
       </div>
 
       {/* Technical details — secondary */}
-      <details className="group border-t border-[#E8EBE8] bg-[#FAFBFA] px-4 py-2.5 text-xs text-[#4B5563]">
+      <details className="group border-t border-line-soft bg-paper-2 px-4 py-2.5 text-xs text-ink-3">
         <summary
-          className={`cursor-pointer rounded font-medium text-[#374151] select-none hover:text-[#111827] ${focusRing}`}
+          className={`cursor-pointer rounded-xs font-medium text-ink-2 select-none hover:text-ink ${focusRing}`}
         >
           Tekniska detaljer om kontrollen
         </summary>
         <div className="mt-2.5 space-y-2.5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2.5">
-            <label htmlFor="review-mode" className="font-medium text-[#374151]">
+            <label htmlFor="review-mode" className="font-medium text-ink-2">
               Kontrollmetod
             </label>
             <select
@@ -667,7 +667,7 @@ export function AiFindingsPanel({
             används enbart regelkontrollen.
           </p>
           {lastEngineMeta ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-[11px] text-[#4B5563]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-xs text-ink-3">
               <dt>Läge</dt>
               <dd>{lastEngineMeta.mode}</dd>
               <dt>Motor</dt>
@@ -695,7 +695,7 @@ export function AiFindingsPanel({
               )}
             </dl>
           ) : (
-            <p className="text-[11px] text-[#6B7280]">
+            <p className="text-xs text-ink-4">
               Motordetaljer visas efter att du kört kontrollen.
             </p>
           )}

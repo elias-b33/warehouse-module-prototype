@@ -157,7 +157,7 @@ export function CreatePicklistModal({
     }
   }
 
-  const labelCls = 'block text-xs font-medium text-[#374151]'
+  const labelCls = 'block text-xs font-medium text-ink-2'
 
   return (
     <Drawer
@@ -199,7 +199,7 @@ export function CreatePicklistModal({
               Projekt *
             </label>
             {projects.length === 0 ? (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#4B5563]">
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-3">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Hämtar projekt…
               </p>
             ) : (
@@ -218,7 +218,7 @@ export function CreatePicklistModal({
               </select>
             )}
             {selectedProject?.kmaRequirements && (
-              <p className="mt-1.5 text-[11px] text-[#4B5563]">
+              <p className="mt-1.5 text-xs text-ink-3">
                 <span className="font-medium">Projektets KMA-krav:</span>{' '}
                 {selectedProject.kmaRequirements}
               </p>
@@ -255,11 +255,11 @@ export function CreatePicklistModal({
               onChange={(e) => setTitle(e.target.value)}
               placeholder="t.ex. Innerväggar plan 3"
               className={`mt-1 h-9 w-full px-3 ${inputBase} ${
-                triedSubmit && titleMissing ? 'border-[#B91C1C]' : ''
+                triedSubmit && titleMissing ? 'border-danger' : ''
               }`}
             />
             {triedSubmit && titleMissing && (
-              <p id="create-title-err" className="mt-1 text-[11px] font-medium text-[#B91C1C]">
+              <p id="create-title-err" className="mt-1 text-xs font-medium text-danger">
                 Skriv en kort beskrivning så att lagret vet vad listan gäller.
               </p>
             )}
@@ -279,11 +279,11 @@ export function CreatePicklistModal({
           </div>
         </div>
 
-        <fieldset className="border-t border-[#E5E8E5] pt-4">
-          <legend className="text-xs font-semibold text-[#111827]">
+        <fieldset className="border-t border-line-soft pt-4">
+          <legend className="text-xs font-semibold text-ink">
             Material (valfritt nu)
           </legend>
-          <p className="mt-0.5 text-[11px] text-[#4B5563]">
+          <p className="mt-0.5 text-xs text-ink-3">
             Du kan också lägga till och ändra material efter att listan skapats.
           </p>
 
@@ -326,7 +326,7 @@ export function CreatePicklistModal({
                 }}
                 className={`h-9 w-20 px-2.5 text-right tabular-nums ${inputBase}`}
               />
-              <span className="w-8 text-xs text-[#4B5563]">{selectedArticle?.unit ?? 'st'}</span>
+              <span className="w-8 text-xs text-ink-3">{selectedArticle?.unit ?? 'st'}</span>
               <button
                 type="button"
                 onClick={handleAddLine}
@@ -339,7 +339,7 @@ export function CreatePicklistModal({
             </div>
           </div>
           {selectedArticle && (
-            <p className="mt-1.5 text-[11px] text-[#4B5563] tabular-nums">
+            <p className="mt-1.5 text-xs text-ink-3 tabular-nums">
               Hylla {selectedArticle.shelfLocation} · {formatSek(selectedArticle.unitPriceSek)}/
               {selectedArticle.unit} · {formatNumber(selectedArticle.availableQuantity)}{' '}
               {selectedArticle.unit} ledigt i lager
@@ -347,8 +347,8 @@ export function CreatePicklistModal({
           )}
 
           {lines.length > 0 && (
-            <div className="mt-3 overflow-hidden rounded-[5px] border border-[#D9DDD9]">
-              <ul className="divide-y divide-[#E8EBE8]">
+            <div className="mt-3 overflow-hidden rounded-xs border border-line">
+              <ul className="divide-y divide-line-soft">
                 {lines.map((line) => {
                   const art = articleById.get(line.articleId)
                   if (!art) return null
@@ -359,12 +359,12 @@ export function CreatePicklistModal({
                       className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-[#111827]">{art.name}</p>
-                        <p className="text-[11px] text-[#4B5563] tabular-nums">
+                        <p className="truncate font-medium text-ink">{art.name}</p>
+                        <p className="text-xs text-ink-3 tabular-nums">
                           <span className="font-mono">{art.sku}</span> ·{' '}
                           {formatWeight(art.weightKg * line.requestedQuantity)}
                           {short && (
-                            <span className="font-medium text-[#B45309]">
+                            <span className="font-medium text-warn">
                               {' '}
                               · bara {formatNumber(art.availableQuantity)} {art.unit} ledigt
                             </span>
@@ -375,7 +375,7 @@ export function CreatePicklistModal({
                         <span className="font-medium">
                           {formatNumber(line.requestedQuantity)} {art.unit}
                         </span>
-                        <span className="hidden w-20 text-right text-[#111827] sm:inline">
+                        <span className="hidden w-20 text-right text-ink sm:inline">
                           {formatSek(art.unitPriceSek * line.requestedQuantity)}
                         </span>
                         <button
@@ -384,7 +384,7 @@ export function CreatePicklistModal({
                             setLines((prev) => prev.filter((l) => l.articleId !== line.articleId))
                           }
                           aria-label={`Ta bort ${art.name}`}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded text-[#6B7280] hover:bg-[#FEF2F2] hover:text-[#B91C1C] ${focusRing}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink-4 hover:bg-danger-soft hover:text-danger ${focusRing}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -393,11 +393,11 @@ export function CreatePicklistModal({
                   )
                 })}
               </ul>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2 text-xs tabular-nums">
-                <span className="text-[#4B5563]">{pluralizeSv(lines.length, 'rad', 'rader')}</span>
-                <span className="text-[#374151]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-paper-2 px-3 py-2 text-xs tabular-nums">
+                <span className="text-ink-3">{pluralizeSv(lines.length, 'rad', 'rader')}</span>
+                <span className="text-ink-2">
                   {formatWeight(totals.weight)} ·{' '}
-                  <strong className="text-[#111827]">{formatSek(totals.cost)}</strong>
+                  <strong className="text-ink">{formatSek(totals.cost)}</strong>
                 </span>
               </div>
             </div>

@@ -29,6 +29,7 @@ import {
   STOCK_MOVEMENT_LABELS,
   TRANSPORT_STATUS_LABELS,
 } from '../../lib/format'
+import { TAG_BASE, TONE } from '../../lib/tones'
 
 const PICKLIST_STATUS_HINTS: Record<PicklistStatus, string> = {
   Utkast: 'Listan kan fortfarande ändras. Nästa steg: kör kontrollen och godkänn.',
@@ -53,22 +54,7 @@ const TRANSPORT_STATUS_HINTS: Record<TransportStatus, string> = {
   Levererad: 'Mottagen och kvitterad på arbetsplatsen.',
 }
 
-/*
-  Status tags read like a stamp on a delivery note: a thin frame in the status colour.
-  Only states that stop the work (critical, action required, failed) are filled.
-*/
-const flatTag =
-  'inline-flex shrink-0 items-center rounded-xs border px-1.5 py-px text-xs font-medium whitespace-nowrap'
-
-const TONE = {
-  strong: 'border-ink bg-paper text-ink',
-  neutral: 'border-line-strong bg-paper text-ink-2',
-  muted: 'border-line bg-paper text-ink-4',
-  ok: 'border-ok/60 bg-paper text-ok',
-  warn: 'border-warn/60 bg-paper text-warn',
-  info: 'border-info/50 bg-paper text-info',
-  stop: 'border-danger bg-danger font-semibold text-white',
-} as const
+const flatTag = TAG_BASE
 
 export function CodeBadge({
   children,

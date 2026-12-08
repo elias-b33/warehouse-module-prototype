@@ -125,9 +125,9 @@ export function ReturnMaterialsModal({
       size="xl"
       footer={
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-          <p className="text-xs text-[#374151] tabular-nums sm:mr-auto">
+          <p className="text-xs text-ink-2 tabular-nums sm:mr-auto">
             Krediteras projektet:{' '}
-            <strong className="text-[#134E4A]">{formatSek(summary.totalCredit)}</strong>
+            <strong className="text-ink">{formatSek(summary.totalCredit)}</strong>
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <button
@@ -166,13 +166,13 @@ export function ReturnMaterialsModal({
         onSubmit={(e) => void handleSubmit(e)}
         className="space-y-4"
       >
-        <p className="text-xs leading-relaxed text-[#4B5563]">
+        <p className="text-xs leading-relaxed text-ink-3">
           Ange hur mycket oanvänt material som kommer tillbaka. Antalet läggs
           tillbaka i lagersaldot och värdet krediteras projektet.
         </p>
 
         <div>
-          <label htmlFor="return-reason" className="block text-xs font-medium text-[#374151]">
+          <label htmlFor="return-reason" className="block text-xs font-medium text-ink-2">
             Anledning
           </label>
           <input
@@ -185,11 +185,11 @@ export function ReturnMaterialsModal({
         </div>
 
         {nothingReturnable ? (
-          <p className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] p-3 text-xs text-[#374151]">
+          <p className="rounded-xs border border-line bg-paper-2 p-3 text-xs text-ink-2">
             Allt material på listan är redan returnerat.
           </p>
         ) : (
-          <ul className="divide-y divide-[#E8EBE8] rounded-[5px] border border-[#D9DDD9]">
+          <ul className="divide-y divide-line-soft rounded-xs border border-line">
             {lines.map(({ item, delivered, maxReturnable, raw, invalid }) => {
               const disabled = maxReturnable <= 0
               const qtyId = `return-qty-${item.id}`
@@ -198,12 +198,12 @@ export function ReturnMaterialsModal({
                 <li
                   key={item.id}
                   className={`grid grid-cols-1 gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(140px,200px)] sm:items-start ${
-                    disabled ? 'bg-[#F7F8F7]' : ''
+                    disabled ? 'bg-paper-2' : ''
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#111827]">{item.articleName}</p>
-                    <p className="mt-0.5 text-[11px] text-[#4B5563] tabular-nums">
+                    <p className="text-xs font-medium text-ink">{item.articleName}</p>
+                    <p className="mt-0.5 text-xs text-ink-3 tabular-nums">
                       <span className="font-mono">{item.articleSku}</span> · Skickat{' '}
                       {formatNumber(delivered)} {item.unit}
                       {item.returnedQuantity > 0 &&
@@ -235,11 +235,11 @@ export function ReturnMaterialsModal({
                           }))
                         }
                         placeholder="0"
-                        className={`h-9 w-20 px-2 text-right font-medium tabular-nums disabled:bg-[#F3F4F2] ${inputBase} ${
-                          invalid ? 'border-[#B91C1C] bg-[#FEF2F2]' : ''
+                        className={`h-9 w-20 px-2 text-right font-medium tabular-nums disabled:bg-paper-3 ${inputBase} ${
+                          invalid ? 'border-danger bg-danger-soft' : ''
                         }`}
                       />
-                      <span className="w-8 text-xs text-[#4B5563]">{item.unit}</span>
+                      <span className="w-8 text-xs text-ink-3">{item.unit}</span>
                       {!disabled && (
                         <button
                           type="button"
@@ -249,19 +249,19 @@ export function ReturnMaterialsModal({
                               [item.id]: String(maxReturnable),
                             }))
                           }
-                          className={`h-8 rounded-[4px] px-2 text-[11px] font-medium whitespace-nowrap text-[#134E4A] hover:bg-[#134E4A]/[0.07] ${focusRing}`}
+                          className={`h-8 rounded-xs px-2 text-xs font-medium whitespace-nowrap text-ink hover:bg-paper-3 ${focusRing}`}
                         >
                           Allt ({formatNumber(maxReturnable)})
                         </button>
                       )}
                     </div>
                     {invalid && (
-                      <p id={errId} className="mt-1 text-[11px] font-medium text-[#B91C1C]">
+                      <p id={errId} className="mt-1 text-xs font-medium text-danger">
                         Högst {formatNumber(maxReturnable)} {item.unit} kan returneras.
                       </p>
                     )}
                     {disabled && (
-                      <p className="mt-1 text-[11px] text-[#4B5563]">Allt är redan returnerat.</p>
+                      <p className="mt-1 text-xs text-ink-3">Allt är redan returnerat.</p>
                     )}
                   </div>
 
@@ -278,7 +278,7 @@ export function ReturnMaterialsModal({
                         setItemNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
                       }
                       placeholder="Notering (valfritt)"
-                      className={`h-9 w-full px-2.5 disabled:bg-[#F3F4F2] ${inputBase}`}
+                      className={`h-9 w-full px-2.5 disabled:bg-paper-3 ${inputBase}`}
                     />
                   </div>
                 </li>

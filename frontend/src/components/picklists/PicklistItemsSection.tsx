@@ -92,7 +92,7 @@ const COLUMN_INFO: Record<ColumnKey, { label: string; help: string }> = {
 
 function ArticleTags({ item }: { item: PicklistItemDto }) {
   const tag =
-    'inline-flex cursor-help items-center rounded-[3px] border border-[#E5E8E5] bg-[#F7F8F7] px-1.5 py-px text-[11px] text-[#374151]'
+    'inline-flex cursor-help items-center rounded-xs border border-line-soft bg-paper-2 px-1.5 py-px text-xs text-ink-2'
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       {item.dimensionMm && (
@@ -110,7 +110,7 @@ function ArticleTags({ item }: { item: PicklistItemDto }) {
       )}
       {item.requiresSafetyDataSheet && (
         <span
-          className={`${tag} border-[#C7D2FE] bg-[#EEF2FF] text-[#3730A3]`}
+          className={`${tag} border-info-line bg-info-soft text-info`}
           title={`${SDB_EXPLANATION}${item.safetyDataSheetCode ? ` Dokument: ${item.safetyDataSheetCode}.` : ''}`}
         >
           {formatSafetyDataSheetCode(item.safetyDataSheetCode)}
@@ -118,7 +118,7 @@ function ArticleTags({ item }: { item: PicklistItemDto }) {
       )}
       {item.requiresPpe && (
         <span
-          className={`${tag} border-[#F3D9A4] bg-[#FFFBEB] font-medium text-[#7C2D12]`}
+          className={`${tag} border-warn-line bg-warn-softer font-medium text-warn-ink`}
           title={`${PPE_EXPLANATION}${item.recommendedPpeSku ? ` Rekommenderad: ${item.recommendedPpeSku}.` : ''}`}
         >
           Skyddsutrustning krävs
@@ -332,7 +332,7 @@ export function PicklistItemsSection({
     }
     if (!canEditLines) {
       return (
-        <span className="font-medium text-[#111827]">
+        <span className="font-medium text-ink">
           {formatNumber(item.requestedQuantity)} {item.unit}
         </span>
       )
@@ -343,11 +343,11 @@ export function PicklistItemsSection({
         onClick={() => startEditing(item)}
         aria-label={`Ändra antal för ${item.articleName}, nu ${formatNumber(item.requestedQuantity)} ${item.unit}`}
         title="Ändra antal"
-        className={`group inline-flex min-h-8 items-center gap-1.5 rounded-[4px] px-1.5 font-medium text-[#111827] hover:bg-[#ECEEEB] ${focusRing}`}
+        className={`group inline-flex min-h-8 items-center gap-1.5 rounded-xs px-1.5 font-medium text-ink hover:bg-paper-3 ${focusRing}`}
       >
         {formatNumber(item.requestedQuantity)} {item.unit}
         <Pencil
-          className="h-3 w-3 text-[#6B7280] group-hover:text-[#134E4A]"
+          className="h-3 w-3 text-ink-4 group-hover:text-ink"
           aria-hidden="true"
         />
       </button>
@@ -362,7 +362,7 @@ export function PicklistItemsSection({
         const shortage = item.requestedQuantity > item.availableQuantity
         return shortage ? (
           <span
-            className="inline-flex items-center gap-1 font-medium text-[#B91C1C]"
+            className="inline-flex items-center gap-1 font-medium text-danger"
             title={`Det saknas ${formatNumber(item.requestedQuantity - item.availableQuantity)} ${item.unit} i lagret.`}
           >
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -370,7 +370,7 @@ export function PicklistItemsSection({
             <span className="sr-only">(för lite i lager)</span>
           </span>
         ) : (
-          <span className="text-[#374151]">
+          <span className="text-ink-2">
             {formatNumber(item.availableQuantity)} {item.unit}
           </span>
         )
@@ -378,7 +378,7 @@ export function PicklistItemsSection({
       case 'picked': {
         const done = item.pickedQuantity >= item.requestedQuantity
         return (
-          <span className={done ? 'font-medium text-[#134E4A]' : 'text-[#374151]'}>
+          <span className={done ? 'font-medium text-ink' : 'text-ink-2'}>
             {formatNumber(item.pickedQuantity)} / {formatNumber(item.requestedQuantity)}{' '}
             {item.unit}
           </span>
@@ -386,25 +386,25 @@ export function PicklistItemsSection({
       }
       case 'delivered':
         return (
-          <span className="text-[#374151]">
+          <span className="text-ink-2">
             {formatNumber(item.pickedQuantity)} {item.unit}
           </span>
         )
       case 'returned':
         return item.returnedQuantity > 0 ? (
-          <span className="font-medium text-[#134E4A]">
+          <span className="font-medium text-ink">
             {formatNumber(item.returnedQuantity)} {item.unit}
           </span>
         ) : (
-          <span className="text-[#6B7280]">–</span>
+          <span className="text-ink-4">–</span>
         )
       case 'weight':
         return (
-          <span className="text-[#4B5563]">{formatWeight(item.lineWeightKg)}</span>
+          <span className="text-ink-3">{formatWeight(item.lineWeightKg)}</span>
         )
       case 'sum':
         return (
-          <span className="font-medium text-[#111827]">
+          <span className="font-medium text-ink">
             {formatSek(item.lineCostSek)}
           </span>
         )
@@ -418,7 +418,7 @@ export function PicklistItemsSection({
       onClick={() => void handleDelete(item)}
       aria-label={`Ta bort ${item.articleName} från listan`}
       title="Ta bort raden (kan ångras)"
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-[#6B7280] hover:bg-[#FEF2F2] hover:text-[#B91C1C] disabled:opacity-40 ${focusRing}`}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink-4 hover:bg-danger-soft hover:text-danger disabled:opacity-40 ${focusRing}`}
     >
       {deletingItemId === item.id ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -431,18 +431,18 @@ export function PicklistItemsSection({
   return (
     <section
       aria-labelledby="picklist-rows-title"
-      className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white"
+      className="overflow-hidden rounded-xs border border-line bg-white"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <h3
           id="picklist-rows-title"
-          className="text-[13px] font-semibold text-[#111827]"
+          className="text-[13px] font-semibold text-ink"
         >
           Material på listan ({picklist.items.length})
         </h3>
-        <span className="text-xs whitespace-nowrap text-[#4B5563] tabular-nums">
+        <span className="text-xs whitespace-nowrap text-ink-3 tabular-nums">
           {formatWeight(picklist.totalWeightKg)} ·{' '}
-          <strong className="font-semibold text-[#111827]">
+          <strong className="font-semibold text-ink">
             {formatSek(picklist.totalCostSek)}
           </strong>
         </span>
@@ -451,14 +451,14 @@ export function PicklistItemsSection({
       {canEditLines && (
         <form
           onSubmit={(e) => void handleAdd(e)}
-          className="flex flex-col gap-2 border-b border-[#D9DDD9] bg-[#F7F8F7] px-4 py-3 sm:flex-row sm:items-start"
+          className="flex flex-col gap-2 border-b border-line bg-paper-2 px-4 py-3 sm:flex-row sm:items-start"
         >
           <div ref={pickerRef} className="relative min-w-0 flex-1">
             <label htmlFor="add-article-search" className="sr-only">
               Sök artikel att lägga till
             </label>
             <Search
-              className="pointer-events-none absolute top-[11px] left-2.5 h-3.5 w-3.5 text-[#6B7280]"
+              className="pointer-events-none absolute top-[11px] left-2.5 h-3.5 w-3.5 text-ink-4"
               aria-hidden="true"
             />
             <input
@@ -512,10 +512,10 @@ export function PicklistItemsSection({
               <ul
                 id="add-article-listbox"
                 role="listbox"
-                className="absolute right-0 left-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-[5px] border border-[#CFD5D2] bg-white shadow-lg"
+                className="absolute right-0 left-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-xs border border-line-strong bg-white shadow-lg"
               >
                 {matchingArticles.length === 0 ? (
-                  <li className="px-3.5 py-3 text-xs text-[#4B5563]">
+                  <li className="px-3.5 py-3 text-xs text-ink-3">
                     Inga artiklar matchar ”{articleSearch}”. Prova artikelnummer
                     eller en del av namnet.
                   </li>
@@ -528,33 +528,33 @@ export function PicklistItemsSection({
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setHighlightIdx(idx)}
                       onClick={() => chooseArticle(art)}
-                      className={`flex cursor-pointer items-center justify-between gap-3 border-b border-[#E8EBE8] px-3.5 py-2 last:border-b-0 ${
-                        idx === highlightIdx ? 'bg-[#134E4A]/[0.07]' : ''
+                      className={`flex cursor-pointer items-center justify-between gap-3 border-b border-line-soft px-3.5 py-2 last:border-b-0 ${
+                        idx === highlightIdx ? 'bg-marker-soft' : ''
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <CodeBadge>{art.sku}</CodeBadge>
-                          <span className="truncate text-xs font-medium text-[#111827]">
+                          <span className="truncate text-xs font-medium text-ink">
                             {art.name}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#4B5563]">
+                        <p className="mt-0.5 text-xs text-ink-3">
                           Hylla {art.shelfLocation} ·{' '}
                           {ARTICLE_ENV_CLASS_LABELS[art.environmentClass]}
                         </p>
                       </div>
-                      <div className="shrink-0 text-right text-[11px] tabular-nums">
+                      <div className="shrink-0 text-right text-xs tabular-nums">
                         <p
                           className={`font-medium whitespace-nowrap ${
                             art.availableQuantity <= 0
-                              ? 'text-[#B91C1C]'
-                              : 'text-[#134E4A]'
+                              ? 'text-danger'
+                              : 'text-ink'
                           }`}
                         >
                           {formatNumber(art.availableQuantity)} {art.unit} ledigt
                         </p>
-                        <p className="whitespace-nowrap text-[#4B5563]">
+                        <p className="whitespace-nowrap text-ink-3">
                           {formatSek(art.unitPriceSek)}/{art.unit}
                         </p>
                       </div>
@@ -565,7 +565,7 @@ export function PicklistItemsSection({
             )}
 
             {chosenArticle && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#4B5563]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
                 <span>Hylla {chosenArticle.shelfLocation}</span>
                 <span className="tabular-nums">
                   {formatNumber(chosenArticle.availableQuantity)}{' '}
@@ -575,7 +575,7 @@ export function PicklistItemsSection({
                   {formatSek(chosenArticle.unitPriceSek)}/{chosenArticle.unit}
                 </span>
                 {existingLine && (
-                  <span className="text-[#374151]">
+                  <span className="text-ink-2">
                     Finns redan på listan ({formatNumber(existingLine.requestedQuantity)}{' '}
                     {existingLine.unit}) – antalet läggs till.
                   </span>
@@ -588,14 +588,14 @@ export function PicklistItemsSection({
                     setDropdownOpen(true)
                     searchInputRef.current?.focus()
                   }}
-                  className={`rounded px-1 font-medium text-[#134E4A] hover:underline ${focusRing}`}
+                  className={`rounded-xs px-1 font-medium text-ink hover:underline ${focusRing}`}
                 >
                   Välj annan artikel
                 </button>
               </div>
             )}
             {addExceedsStock && (
-              <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-[#B45309]">
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-warn">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Mer än det som finns ledigt i lager – listan kan inte godkännas
                 förrän lagret fyllts på.
@@ -616,7 +616,7 @@ export function PicklistItemsSection({
               onChange={(e) => setAddQty(e.target.value)}
               className={`h-9 w-20 px-2.5 text-right font-medium tabular-nums ${inputBase}`}
             />
-            <span className="w-8 text-xs text-[#4B5563]">
+            <span className="w-8 text-xs text-ink-3">
               {chosenArticle?.unit ?? 'st'}
             </span>
             <button
@@ -638,7 +638,7 @@ export function PicklistItemsSection({
       {removedLine && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] bg-[#FFFBEB] px-4 py-2 text-xs text-[#7C2D12]"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-warn-softer px-4 py-2 text-xs text-warn-ink"
         >
           <span>
             <strong className="font-semibold">{removedLine.articleName}</strong>{' '}
@@ -662,8 +662,8 @@ export function PicklistItemsSection({
       )}
 
       {picklist.items.length === 0 ? (
-        <div className="p-8 text-center text-xs text-[#4B5563]">
-          <p className="font-medium text-[#111827]">Listan är tom</p>
+        <div className="p-8 text-center text-xs text-ink-3">
+          <p className="font-medium text-ink">Listan är tom</p>
           <p className="mt-1">
             {canEditLines
               ? 'Sök efter en artikel ovan och lägg till antal för att komma igång.'
@@ -675,7 +675,7 @@ export function PicklistItemsSection({
           {/* Desktop / tablet table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#374151]">
+              <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-2">
                 <tr>
                   <th scope="col" className="px-4 py-2 whitespace-nowrap">
                     <abbr
@@ -709,18 +709,18 @@ export function PicklistItemsSection({
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBE8]">
+              <tbody className="divide-y divide-line-soft">
                 {picklist.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F7F8F7]">
-                    <td className="px-4 py-2.5 align-top font-mono text-[11.5px] whitespace-nowrap text-[#374151]">
+                  <tr key={item.id} className="hover:bg-paper-2">
+                    <td className="px-4 py-2.5 align-top font-mono text-xs whitespace-nowrap text-ink-2">
                       {item.shelfLocationSnapshot}
                     </td>
                     <td className="px-4 py-2.5 align-top">
                       <div className="flex flex-wrap items-center gap-x-2">
-                        <span className="font-medium text-[#111827]">
+                        <span className="font-medium text-ink">
                           {item.articleName}
                         </span>
-                        <CodeBadge className="text-[11px] text-[#4B5563]">
+                        <CodeBadge className="text-xs text-ink-3">
                           {item.articleSku}
                         </CodeBadge>
                       </div>
@@ -746,15 +746,15 @@ export function PicklistItemsSection({
           </div>
 
           {/* Mobile cards */}
-          <ul className="divide-y divide-[#E8EBE8] md:hidden">
+          <ul className="divide-y divide-line-soft md:hidden">
             {picklist.items.map((item) => (
               <li key={item.id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-[#111827]">
+                    <p className="text-[13px] font-medium text-ink">
                       {item.articleName}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#4B5563]">
+                    <p className="mt-0.5 text-xs text-ink-3">
                       <span className="font-mono">{item.articleSku}</span> ·
                       Hylla <span className="font-mono">{item.shelfLocationSnapshot}</span>
                     </p>
@@ -768,7 +768,7 @@ export function PicklistItemsSection({
                       key={col}
                       className={col === 'requested' && editingItemId === item.id ? 'col-span-2' : ''}
                     >
-                      <dt className="text-[11px] text-[#4B5563]">
+                      <dt className="text-xs text-ink-3">
                         {COLUMN_INFO[col].label}
                       </dt>
                       <dd>{renderValue(item, col)}</dd>
@@ -779,23 +779,23 @@ export function PicklistItemsSection({
             ))}
           </ul>
 
-          <details className="border-t border-[#E8EBE8] bg-[#FAFBFA] px-4 py-2.5 text-xs text-[#4B5563]">
+          <details className="border-t border-line-soft bg-paper-2 px-4 py-2.5 text-xs text-ink-3">
             <summary
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded font-medium text-[#374151] select-none hover:text-[#111827] ${focusRing}`}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xs font-medium text-ink-2 select-none hover:text-ink ${focusRing}`}
             >
               <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Vad betyder märkningarna?
             </summary>
             <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[auto_1fr]">
-              <dt className="font-medium text-[#111827]">13mm, 32mm …</dt>
+              <dt className="font-medium text-ink">13mm, 32mm …</dt>
               <dd>Dimension. Rör, kopplingar och skruv måste ha samma dimension.</dd>
-              <dt className="font-medium text-[#111827]">Inomhus / Utomhus / Alla miljöer</dt>
+              <dt className="font-medium text-ink">Inomhus / Utomhus / Alla miljöer</dt>
               <dd>Miljöklass – var materialet får användas.</dd>
-              <dt className="font-medium text-[#111827]">BASTA, SundaHus A/B</dt>
+              <dt className="font-medium text-ink">BASTA, SundaHus A/B</dt>
               <dd>Miljöklassning av byggprodukter (kemiskt innehåll).</dd>
-              <dt className="font-medium text-[#111827]">SDB …</dt>
+              <dt className="font-medium text-ink">SDB …</dt>
               <dd>{SDB_EXPLANATION}</dd>
-              <dt className="font-medium text-[#111827]">Skyddsutrustning krävs</dt>
+              <dt className="font-medium text-ink">Skyddsutrustning krävs</dt>
               <dd>{PPE_EXPLANATION}</dd>
             </dl>
           </details>
