@@ -8,9 +8,9 @@ import type {
   EcoCertification,
 } from '../../types/api'
 import { Drawer } from '../ui/Drawer'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, describedBy, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, describedBy, inputClass } from '../ui/controls'
 import {
   ECO_CERT_DESCRIPTIONS,
   PPE_EXPLANATION,
@@ -294,13 +294,13 @@ export function ArticleFormDrawer({
     >
       <form id="article-form" noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
         {submitted && hasErrors && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Kontrollera de markerade fälten ({Object.keys(errors).length}).
           </p>
         )}
 
         <fieldset className="space-y-3">
-          <legend className="text-xs font-semibold text-[#111827]">Grunduppgifter</legend>
+          <legend className="text-xs font-semibold text-ink">Grunduppgifter</legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field id={fid('sku')} label="Artikelnummer (SKU)" required error={visibleError('sku')}>
               {textInput('sku', { extra: 'font-mono uppercase', placeholder: 'GIPS-STD-13' })}
@@ -331,8 +331,8 @@ export function ArticleFormDrawer({
           </div>
         </fieldset>
 
-        <fieldset className="space-y-3 border-t border-[#E5E8E5] pt-4">
-          <legend className="text-xs font-semibold text-[#111827]">Lagerplats och saldo</legend>
+        <fieldset className="space-y-3 border-t border-line-soft pt-4">
+          <legend className="text-xs font-semibold text-ink">Lagerplats och saldo</legend>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field id={fid('shelfLocation')} label="Hyllplats" required error={visibleError('shelfLocation')}>
               {textInput('shelfLocation', { extra: 'font-mono uppercase', placeholder: 'A-01-01' })}
@@ -358,8 +358,8 @@ export function ArticleFormDrawer({
           </div>
         </fieldset>
 
-        <fieldset className="space-y-3 border-t border-[#E5E8E5] pt-4">
-          <legend className="text-xs font-semibold text-[#111827]">Miljö och säkerhet</legend>
+        <fieldset className="space-y-3 border-t border-line-soft pt-4">
+          <legend className="text-xs font-semibold text-ink">Miljö och säkerhet</legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field id={fid('environmentClass')} label="Får användas" hint="Granskningen varnar om materialet inte passar projektets miljö.">
               <select
@@ -390,16 +390,16 @@ export function ArticleFormDrawer({
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-[#111827]">
+              <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={form.requiresSafetyDataSheet}
                   onChange={(e) => set('requiresSafetyDataSheet', e.target.checked)}
-                  className="h-4 w-4 rounded border-[#CFD5D2] accent-[#134E4A]"
+                  className="h-4 w-4 rounded-xs border-line-strong accent-ink"
                 />
                 Kräver säkerhetsdatablad (SDB)
               </label>
-              <p className="text-[11.5px] text-[#4B5563]">{SDB_EXPLANATION}</p>
+              <p className="text-xs text-ink-3">{SDB_EXPLANATION}</p>
               {form.requiresSafetyDataSheet && (
                 <Field id={fid('safetyDataSheetCode')} label="Dokumentnamn för databladet">
                   {textInput('safetyDataSheetCode', { extra: 'font-mono', placeholder: 't.ex. SDB-FOG-01' })}
@@ -407,16 +407,16 @@ export function ArticleFormDrawer({
               )}
             </div>
             <div className="space-y-2">
-              <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-[#111827]">
+              <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={form.requiresPpe}
                   onChange={(e) => set('requiresPpe', e.target.checked)}
-                  className="h-4 w-4 rounded border-[#CFD5D2] accent-[#134E4A]"
+                  className="h-4 w-4 rounded-xs border-line-strong accent-ink"
                 />
                 Kräver skyddsutrustning (PPE)
               </label>
-              <p className="text-[11.5px] text-[#4B5563]">{PPE_EXPLANATION}</p>
+              <p className="text-xs text-ink-3">{PPE_EXPLANATION}</p>
               {form.requiresPpe && (
                 <Field id={fid('recommendedPpeSku')} label="Rekommenderad skyddsutrustning (SKU)">
                   {textInput('recommendedPpeSku', { extra: 'font-mono uppercase', placeholder: 't.ex. PPE-HAND-KEM', list: `${uid}-skus` })}
@@ -432,9 +432,9 @@ export function ArticleFormDrawer({
         </fieldset>
 
         {mode === 'edit' && article && (
-          <fieldset className="space-y-3 border-t border-[#E5E8E5] pt-4">
-            <legend className="text-xs font-semibold text-[#111827]">Rätta saldo (inventering)</legend>
-            <p className="text-[11.5px] text-[#4B5563]">
+          <fieldset className="space-y-3 border-t border-line-soft pt-4">
+            <legend className="text-xs font-semibold text-ink">Rätta saldo (inventering)</legend>
+            <p className="text-xs text-ink-3">
               Nu: {formatNumber(article.stockQuantity)} {article.unit} i lager, varav{' '}
               {formatNumber(article.reservedQuantity)} reserverat. Använd bara detta för att
               rätta saldot efter inventering — varor från leverantör registreras med ”Ta emot”.
@@ -465,23 +465,23 @@ export function ArticleFormDrawer({
         )}
 
         {mode === 'edit' && (
-          <fieldset className="space-y-2 border-t border-[#E5E8E5] pt-4">
-            <legend className="text-xs font-semibold text-[#111827]">Sortiment</legend>
-            <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-[#111827]">
+          <fieldset className="space-y-2 border-t border-line-soft pt-4">
+            <legend className="text-xs font-semibold text-ink">Sortiment</legend>
+            <label className="flex min-h-8 items-center gap-2 text-xs font-medium text-ink">
               <input
                 id={fid('isActive')}
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => set('isActive', e.target.checked)}
                 aria-describedby={`${fid('isActive')}-help`}
-                className="h-4 w-4 rounded border-[#CFD5D2] accent-[#134E4A]"
+                className="h-4 w-4 rounded-xs border-line-strong accent-ink"
               />
               Artikeln är aktiv (kan väljas på nya plocklistor)
             </label>
             <p
               id={`${fid('isActive')}-help`}
               role={visibleError('isActive') ? 'alert' : undefined}
-              className={`text-[11.5px] ${visibleError('isActive') ? 'font-medium text-[#B91C1C]' : 'text-[#4B5563]'}`}
+              className={`text-xs ${visibleError('isActive') ? 'font-medium text-danger' : 'text-ink-3'}`}
             >
               {visibleError('isActive') ??
                 'Inaktiva artiklar finns kvar i historiken men kan inte tas emot eller beställas.'}
@@ -489,10 +489,10 @@ export function ArticleFormDrawer({
           </fieldset>
         )}
 
-        <p className="text-[11px] text-[#4B5563]">{STOCK_TERMS.unitPrice}</p>
+        <p className="text-xs text-ink-3">{STOCK_TERMS.unitPrice}</p>
 
         {serverError && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Artikeln sparades inte: {serverError}
           </p>
         )}

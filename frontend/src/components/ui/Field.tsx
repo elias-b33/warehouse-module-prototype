@@ -26,10 +26,10 @@ export function Field({
 }: FieldProps) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-xs font-medium text-[#374151]">
+      <label htmlFor={id} className="block text-xs font-medium text-ink-2">
         {label}
         {required && (
-          <span className="text-[#B91C1C]" aria-hidden="true">
+          <span className="text-danger" aria-hidden="true">
             {' '}
             *
           </span>
@@ -40,12 +40,12 @@ export function Field({
         <p
           id={`${id}-error`}
           role="alert"
-          className="mt-1 text-[11.5px] font-medium text-[#B91C1C]"
+          className="mt-1 text-xs font-medium text-danger"
         >
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="mt-1 text-[11.5px] text-[#4B5563]">
+        <p id={`${id}-hint`} className="mt-1 text-xs text-ink-3">
           {hint}
         </p>
       ) : null}

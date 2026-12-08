@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AiFindingsPanel } from '../components/picklists/AiFindingsPanel'
-import { ConfirmActionModal } from '../components/picklists/ConfirmActionModal'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { CreatePicklistModal } from '../components/picklists/CreatePicklistModal'
 import { PicklistItemsSection } from '../components/picklists/PicklistItemsSection'
 import { PicklistPhaseBadge } from '../components/picklists/PicklistPhaseBadge'
@@ -43,10 +43,10 @@ import {
   btnSecondary,
   focusRing,
   inputBase,
-} from '../components/picklists/picklistStyles'
+} from '../components/ui/controls'
 import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
 import { StockMovementBadge, TransportStatusBadge } from '../components/ui/StatusBadge'
-import { useToast } from '../components/ui/ToastProvider'
+import { useToast } from '../components/ui/useToast'
 import { api } from '../lib/api'
 import {
   ENVIRONMENT_TYPE_LABELS,
@@ -1373,7 +1373,7 @@ export function PicklistsAiView({
 
       {detail && (
         <>
-          <ConfirmActionModal
+          <ConfirmDialog
             open={dialog === 'approveUnreviewed'}
             title="Godkänna utan kontroll?"
             subtitle={`${detail.picklistNumber} · ${detail.title}`}
@@ -1407,9 +1407,9 @@ export function PicklistsAiView({
               <ScanSearch className="h-3.5 w-3.5" />
               Kontrollera listan först (rekommenderas)
             </button>
-          </ConfirmActionModal>
+          </ConfirmDialog>
 
-          <ConfirmActionModal
+          <ConfirmDialog
             open={dialog === 'override'}
             title="Godkänna trots kritiska problem?"
             subtitle={`${detail.picklistNumber} · ${pluralizeSv(openCriticalFindings.length, 'kritiskt problem', 'kritiska problem')}`}
@@ -1448,9 +1448,9 @@ export function PicklistsAiView({
                 Motiveringen sparas med godkännandet, i ditt namn ({operatorName}).
               </p>
             </div>
-          </ConfirmActionModal>
+          </ConfirmDialog>
 
-          <ConfirmActionModal
+          <ConfirmDialog
             open={dialog === 'dispatch'}
             title={`Skicka ${detail.picklistNumber}?`}
             subtitle={detail.title}
@@ -1481,9 +1481,9 @@ export function PicklistsAiView({
                 materialet ska köras ut.
               </p>
             )}
-          </ConfirmActionModal>
+          </ConfirmDialog>
 
-          <ConfirmActionModal
+          <ConfirmDialog
             open={dialog === 'deliver'}
             title="Bekräfta leverans"
             subtitle={`${detail.picklistNumber} · ${detail.project.siteAddress}`}
@@ -1497,7 +1497,7 @@ export function PicklistsAiView({
               Listan markeras som levererad och kan inte ändras efteråt, men överblivet
               material kan fortfarande returneras.
             </p>
-          </ConfirmActionModal>
+          </ConfirmDialog>
         </>
       )}
 

@@ -23,7 +23,7 @@
 
 Byggd enligt **Clean Architecture** med tydliga utbytespunkter (Swap Points) för produktionsdrift:
 
-- **Backend (`backend/ByggKMA.sln`):** `.NET 10`, ASP.NET Core Web API, Entity Framework Core, SQLite (för lokal demo — 1 rad att byta till Azure SQL / SQL Server eller PostgreSQL), xUnit + `WebApplicationFactory` (18 automatiserade enhets- och integrationstester).
+- **Backend (`backend/ByggKMA.sln`):** `.NET 10`, ASP.NET Core Web API, Entity Framework Core, SQLite (för lokal demo — 1 rad att byta till Azure SQL / SQL Server eller PostgreSQL), xUnit + `WebApplicationFactory` (37 automatiserade enhets- och integrationstester).
 - **Frontend (`frontend/`):** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, 100 % typad API-klient synkroniserad med API-kontraktet.
 
 Läs mer i:
@@ -94,7 +94,7 @@ Backend strippar automatiskt `<think>...</think>`-block och markdown-kodblock fr
 ## Tester & Verifiering
 
 ```powershell
-# Backend — bygge + 18 enhets- och integrationstester
+# Backend — bygge + 37 enhets- och integrationstester
 cd backend
 dotnet build ByggKMA.sln
 dotnet test ByggKMA.sln

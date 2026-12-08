@@ -24,7 +24,7 @@ import {
   ErrorBanner,
   PageSkeleton,
 } from '../components/ui/StateBlocks'
-import { buttonClass, selectFilterClass, tabClass } from '../components/common/formStyles'
+import { buttonClass, selectFilterClass, tabClass } from '../components/ui/controls'
 import { api } from '../lib/api'
 import { formatSek } from '../lib/format'
 import { useAsyncData } from '../lib/useAsyncData'
@@ -169,12 +169,12 @@ export function InventoryView({
       )}
 
       {/* Key figures */}
-      <section aria-label="Lagret i siffror" className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-        <div className="grid grid-cols-2 gap-px bg-[#E5E7E5] lg:grid-cols-4">
+      <section aria-label="Lagret i siffror" className="border border-ink bg-white">
+        <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
           <div className="min-w-0 bg-white px-4 py-4 sm:px-5">
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">Aktiva artiklar</p>
-            <p className="mt-1.5 text-[22px] leading-tight font-bold text-[#111827] tabular-nums">{stats.activeCount}</p>
-            <p className="mt-1 text-xs text-[#4B5563]">i {categories.length} kategorier</p>
+            <p className="text-xs font-semibold text-ink-3">Aktiva artiklar</p>
+            <p className="mt-1.5 text-[22px] leading-tight font-bold text-ink tabular-nums">{stats.activeCount}</p>
+            <p className="mt-1 text-xs text-ink-3">i {categories.length} kategorier</p>
           </div>
           <button
             type="button"
@@ -183,31 +183,31 @@ export function InventoryView({
               setLowStockOnly((v) => !v)
             }}
             aria-pressed={lowStockOnly}
-            className="min-w-0 bg-white px-4 py-4 text-left transition-colors hover:bg-[#F7F8F7] focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none focus-visible:ring-inset sm:px-5"
+            className={`min-w-0 px-4 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none focus-visible:ring-inset sm:px-5 ${lowStockOnly ? 'bg-marker-soft' : 'bg-white hover:bg-paper-2'}`}
           >
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">Behöver beställas</p>
-            <p className={`mt-1.5 text-[22px] leading-tight font-bold tabular-nums ${stats.lowStock > 0 ? 'text-[#B91C1C]' : 'text-[#111827]'}`}>
+            <p className="text-xs font-semibold text-ink-3">Behöver beställas</p>
+            <p className={`mt-1.5 text-[22px] leading-tight font-bold tabular-nums ${stats.lowStock > 0 ? 'text-danger' : 'text-ink'}`}>
               {stats.lowStock}
             </p>
-            <p className="mt-1 text-xs text-[#4B5563]">
+            <p className="mt-1 text-xs text-ink-3">
               {lowStockOnly ? 'Visas nu — klicka för alla' : 'Ledigt saldo vid eller under beställningspunkten'}
             </p>
           </button>
           <div className="min-w-0 bg-white px-4 py-4 sm:px-5">
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">Lagervärde</p>
-            <p className="mt-1.5 text-[22px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">{formatSek(stats.totalValue)}</p>
-            <p className="mt-1 text-xs text-[#4B5563]">I lager × à-pris</p>
+            <p className="text-xs font-semibold text-ink-3">Lagervärde</p>
+            <p className="mt-1.5 text-[22px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">{formatSek(stats.totalValue)}</p>
+            <p className="mt-1 text-xs text-ink-3">I lager × à-pris</p>
           </div>
           <div className="min-w-0 bg-white px-4 py-4 sm:px-5">
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">Säkerhetsmärkta</p>
-            <p className="mt-1.5 text-[22px] leading-tight font-bold text-[#111827] tabular-nums">{stats.safetyCount}</p>
-            <p className="mt-1 text-xs text-[#4B5563]">Kräver datablad eller skyddsutrustning</p>
+            <p className="text-xs font-semibold text-ink-3">Säkerhetsmärkta</p>
+            <p className="mt-1.5 text-[22px] leading-tight font-bold text-ink tabular-nums">{stats.safetyCount}</p>
+            <p className="mt-1 text-xs text-ink-3">Kräver datablad eller skyddsutrustning</p>
           </div>
         </div>
       </section>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-[#D9DDD9]">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-line">
         <div role="tablist" aria-label="Lagervyer" className="-mb-px flex max-w-full overflow-x-auto">
           <button type="button" role="tab" aria-selected={activeTab === 'articles'} onClick={() => setActiveTab('articles')} className={tabClass(activeTab === 'articles')}>
             <Package aria-hidden="true" className="h-3.5 w-3.5" />
@@ -237,14 +237,14 @@ export function InventoryView({
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[240px] sm:flex-1 sm:max-w-md">
               <label htmlFor="inv-search" className="sr-only">Sök artikel</label>
-              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-4" />
               <input
                 id="inv-search"
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Sök artikelnummer, namn, dimension eller hylla…"
-                className="h-8 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-3 pl-8 text-xs text-[#111827] placeholder:text-[#6B7280] focus:border-[#134E4A] focus-visible:ring-2 focus-visible:ring-[#134E4A]/30 focus-visible:outline-none"
+                className="h-8 w-full rounded-xs border border-line-strong bg-white pr-3 pl-8 text-xs text-ink placeholder:text-ink-4 focus:border-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
               />
             </div>
             <label htmlFor="inv-category" className="sr-only">Kategori</label>
@@ -265,38 +265,38 @@ export function InventoryView({
               type="button"
               aria-pressed={lowStockOnly}
               onClick={() => setLowStockOnly((v) => !v)}
-              className={`inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[5px] border px-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:w-auto focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none ${
-                lowStockOnly ? 'border-[#E5B8B8] bg-[#FEF2F2] text-[#991B1B]' : 'border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F3F4F2]'
+              className={`inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xs border px-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:w-auto focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none ${
+                lowStockOnly ? 'border-ink bg-marker font-semibold text-ink' : 'border-line-strong bg-white text-ink-2 hover:bg-paper-3'
               }`}
             >
               <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
               Behöver beställas ({stats.lowStock})
             </button>
             {stats.inactiveCount > 0 && (
-              <label className="inline-flex min-h-8 items-center gap-1.5 text-xs text-[#374151]">
-                <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="h-4 w-4 accent-[#134E4A]" />
+              <label className="inline-flex min-h-8 items-center gap-1.5 text-xs text-ink-2">
+                <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="h-4 w-4 accent-ink" />
                 Visa inaktiva ({stats.inactiveCount})
               </label>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#4B5563]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
             <p aria-live="polite">
               Visar {filteredArticles.length} av {visibleTotal} artiklar
               {filtersActive && (
                 <>
                   {' · '}
-                  <button type="button" onClick={clearFilters} className="font-medium text-[#134E4A] underline underline-offset-2 hover:text-[#0F3F3C] focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none">
+                  <button type="button" onClick={clearFilters} className="font-medium text-ink underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none">
                     Rensa filter
                   </button>
                 </>
               )}
             </p>
             <details className="group w-full text-xs sm:w-auto">
-              <summary className="cursor-pointer font-medium text-[#134E4A] sm:text-right">
+              <summary className="cursor-pointer font-medium text-ink sm:text-right">
                 Vad betyder kolumnerna och märkningarna?
               </summary>
-              <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-[5px] border border-[#D9DDD9] bg-white p-3 text-[11.5px] leading-snug text-[#374151] sm:max-w-2xl sm:grid-cols-2">
+              <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-xs border border-line bg-white p-3 text-xs leading-snug text-ink-2 sm:max-w-2xl sm:grid-cols-2">
                 <div><dt className="font-semibold">I lager</dt><dd>{STOCK_TERMS.inStock}</dd></div>
                 <div><dt className="font-semibold">Reserverat</dt><dd>{STOCK_TERMS.reserved}</dd></div>
                 <div><dt className="font-semibold">Ledigt</dt><dd>{STOCK_TERMS.available} Stapeln visar ledigt saldo; strecket i mitten är beställningspunkten.</dd></div>

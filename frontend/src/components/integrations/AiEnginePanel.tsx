@@ -4,7 +4,7 @@ import type {
   AiConnectionTestResultDto,
   AiEngineStatusDto,
 } from '../../types/api'
-import { buttonClass } from '../common/formStyles'
+import { buttonClass } from '../ui/controls'
 import { aiTestAdvice, getPresetFacts, isRuleEnginePreset } from './aiTerms'
 
 interface AiEnginePanelProps {
@@ -23,30 +23,30 @@ export function AiEnginePanel({ engine, config, testing, testResult, onTest, onC
   const missingKey = Boolean(config?.requiresApiKey && !config.hasApiKey)
 
   return (
-    <section aria-labelledby="ai-heading" className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+    <section aria-labelledby="ai-heading" className="overflow-hidden rounded-xs border border-line bg-white">
       <div className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">AI-granskning av plocklistor</p>
-          <h2 id="ai-heading" className="text-sm font-semibold text-[#111827]">
+          <p className="text-xs font-semibold text-ink-3">AI-granskning av plocklistor</p>
+          <h2 id="ai-heading" className="text-sm font-semibold text-ink">
             {ruleEngineOnly
               ? 'Lokal regelmotor (ingen extern AI)'
               : `${config?.providerName ?? engine.provider} · ${config?.model ?? engine.model}`}
           </h2>
-          <p className="max-w-3xl text-xs leading-relaxed text-[#374151]">
+          <p className="max-w-3xl text-xs leading-relaxed text-ink-2">
             {ruleEngineOnly
               ? `Plocklistor kontrolleras mot ${engine.deterministicRulesCount} fasta regler om tillbehör, säkerhet och miljö. Ingen data lämnar ByggKMA.`
               : `AI-tjänsten kompletterar de ${engine.deterministicRulesCount} fasta reglerna. Om tjänsten inte svarar används regelmotorn automatiskt.`}
           </p>
           {facts && (
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-[11.5px] text-[#374151]">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-xs text-ink-2">
               <li className="inline-flex items-center gap-1">
-                <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#134E4A]" />
+                <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-ink" />
                 Data: <strong className="font-medium">{facts.dataLocation}</strong>
               </li>
               <li>Internet: <strong className="font-medium">{facts.internet}</strong></li>
               <li>
                 API-nyckel:{' '}
-                <strong className={`font-medium ${missingKey ? 'text-[#B91C1C]' : ''}`}>
+                <strong className={`font-medium ${missingKey ? 'text-danger' : ''}`}>
                   {!config?.requiresApiKey ? 'Behövs inte' : config.hasApiKey ? 'Sparad' : 'Saknas'}
                 </strong>
               </li>
@@ -75,14 +75,14 @@ export function AiEnginePanel({ engine, config, testing, testResult, onTest, onC
           role="status"
           className={`flex items-start gap-2 border-t px-5 py-2.5 text-xs ${
             testResult.success
-              ? 'border-[#B6D9CE] bg-[#E6F4EE]/60 text-[#0F3F3C]'
-              : 'border-[#E5B8B8] bg-[#FEF2F2] text-[#7F1D1D]'
+              ? 'border-ok-line bg-ok-soft/60 text-ok-strong'
+              : 'border-danger-line bg-danger-soft text-danger-ink'
           }`}
         >
           {testResult.success ? (
-            <CheckCircle2 aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-[#134E4A]" />
+            <CheckCircle2 aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-ink" />
           ) : (
-            <AlertTriangle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-[#B91C1C]" />
+            <AlertTriangle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0 text-danger" />
           )}
           <p className="min-w-0">
             <span className="font-medium">{testResult.success ? 'Anslutningen fungerar. ' : 'Anslutningen fungerar inte. '}</span>

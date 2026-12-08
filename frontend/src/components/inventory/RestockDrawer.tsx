@@ -5,9 +5,9 @@ import { formatNumber, formatSek, getErrorMessage } from '../../lib/format'
 import { validateDecimal } from '../../lib/numberInput'
 import type { ArticleDto, RestockResponseDto } from '../../types/api'
 import { Drawer } from '../ui/Drawer'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, describedBy, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, describedBy, inputClass } from '../ui/controls'
 import { suggestedRestockQuantity } from './inventoryTerms'
 
 interface RestockDrawerProps {
@@ -107,21 +107,21 @@ export function RestockDrawer({
         onSubmit={(e) => void handleSubmit(e)}
         className="space-y-4"
       >
-        <p className="text-xs text-[#4B5563]">
+        <p className="text-xs text-ink-3">
           Registrera varor som kommit in till centrallagret. Saldot ökar direkt
           och inleveransen syns i lagertransaktionerna.
         </p>
 
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[5px] border border-[#D9DDD9] bg-[#D9DDD9] text-xs tabular-nums sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xs border border-line bg-line text-xs tabular-nums sm:grid-cols-4">
           {[
             ['I lager', article.stockQuantity],
             ['Reserverat', article.reservedQuantity],
             ['Ledigt', article.availableQuantity],
             ['Beställ vid', article.minStockLevel],
           ].map(([label, value]) => (
-            <div key={label as string} className="min-w-0 bg-[#F7F8F7] px-3 py-2">
-              <dt className="text-[11px] text-[#4B5563]">{label}</dt>
-              <dd className="font-semibold text-[#111827]">
+            <div key={label as string} className="min-w-0 bg-paper-2 px-3 py-2">
+              <dt className="text-xs text-ink-3">{label}</dt>
+              <dd className="font-semibold text-ink">
                 {formatNumber(value as number)} {article.unit}
               </dd>
             </div>
@@ -191,7 +191,7 @@ export function RestockDrawer({
         </Field>
 
         {qtyValue !== null && (
-          <p className="rounded-[5px] border border-[#B6D9CE] bg-[#E6F4EE]/60 px-3 py-2 text-xs text-[#0F3F3C] tabular-nums">
+          <p className="rounded-xs border border-ok-line bg-ok-soft/60 px-3 py-2 text-xs text-ok-strong tabular-nums">
             Efter inleveransen: <strong>{formatNumber(article.stockQuantity + qtyValue)}</strong>{' '}
             {article.unit} i lager, varav{' '}
             <strong>{formatNumber(article.availableQuantity + qtyValue)}</strong>{' '}
@@ -202,7 +202,7 @@ export function RestockDrawer({
         {serverError && (
           <p
             role="alert"
-            className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]"
+            className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong"
           >
             Inleveransen sparades inte: {serverError}
           </p>

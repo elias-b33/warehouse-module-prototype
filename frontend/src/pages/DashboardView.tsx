@@ -9,7 +9,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { InfoTip } from '../components/ui/InfoTip'
+import { HelpTip } from '../components/ui/HelpTip'
 import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
 import {
   CodeBadge,
@@ -464,10 +464,10 @@ export function DashboardView({
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2 className="inline-flex items-center gap-1 text-sm font-bold text-ink">
                 Projekt: budget och KMA
-                <InfoTip label="Hur räknas budgetutnyttjandet?" align="right">
+                <HelpTip label="Hur räknas budgetutnyttjandet?">
                   Använt = förbrukat (netto) plus reserverat, i procent av
                   projektets materialbudget. {GLOSSARY.netto}
-                </InfoTip>
+                </HelpTip>
               </h2>
               <button
                 type="button"
@@ -567,9 +567,9 @@ export function DashboardView({
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <h2 className="inline-flex items-center gap-1 text-sm font-bold text-ink">
                 Lågt lagersaldo
-                <InfoTip label="Vad är beställningspunkt?" align="right">
+                <HelpTip label="Vad är beställningspunkt?">
                   {GLOSSARY.bestallningspunkt}
-                </InfoTip>
+                </HelpTip>
               </h2>
               <button
                 type="button"

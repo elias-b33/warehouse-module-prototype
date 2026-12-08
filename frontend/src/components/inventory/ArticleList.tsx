@@ -1,8 +1,8 @@
 import { ArrowDownToLine, Pencil } from 'lucide-react'
 import { formatNumber, formatSek, formatWeight } from '../../lib/format'
 import type { ArticleDto } from '../../types/api'
-import { HelpTip } from '../common/HelpTip'
-import { buttonClass } from '../common/formStyles'
+import { HelpTip } from '../ui/HelpTip'
+import { buttonClass, iconButtonClass } from '../ui/controls'
 import { ArticleTags, InactiveBadge, StockLevel } from './ArticleBits'
 import { STOCK_TERMS } from './inventoryTerms'
 
@@ -15,10 +15,10 @@ interface ArticleListProps {
 function ArticleIdentity({ article }: { article: ArticleDto }) {
   return (
     <div className="min-w-0">
-      <p className="font-mono text-[11.5px] font-medium text-[#4B5563]">
+      <p className="font-mono text-xs font-medium text-ink-3">
         {article.sku}
       </p>
-      <p className="mt-0.5 font-medium text-[#111827]">
+      <p className="mt-0.5 font-medium text-ink">
         {article.name}
         {!article.isActive && (
           <span className="ml-1.5 align-middle">
@@ -26,7 +26,7 @@ function ArticleIdentity({ article }: { article: ArticleDto }) {
           </span>
         )}
       </p>
-      <p className="mt-0.5 text-[11.5px] text-[#4B5563]">
+      <p className="mt-0.5 text-xs text-ink-3">
         {article.category}
         {article.dimensionMm ? ` · ${article.dimensionMm}` : ''} ·{' '}
         <span className="whitespace-nowrap tabular-nums">
@@ -66,10 +66,9 @@ function RowActions({
         onClick={onEdit}
         aria-label={`Redigera ${article.name}`}
         title="Redigera artikel eller rätta saldo"
-        className={buttonClass('ghostNeutral', 'sm')}
+        className={iconButtonClass('ghost')}
       >
-        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-        Redigera
+        <Pencil aria-hidden="true" className="h-4 w-4" />
       </button>
     </div>
   )
@@ -100,13 +99,13 @@ export function ArticleList({ articles, onRestock, onEdit }: ArticleListProps) {
   return (
     <>
       {/* Desktop / tablet table */}
-      <div className="hidden overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white md:block">
+      <div className="hidden overflow-hidden rounded-xs border border-line bg-white md:block">
         <div className="relative overflow-x-auto">
           <table className="w-full text-left text-xs">
             <caption className="sr-only">
               Artikelregister med saldo, beställningspunkt och miljömärkning
             </caption>
-            <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11.5px] font-semibold text-[#374151]">
+            <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-2">
               <tr>
                 <th scope="col" className="px-4 py-2.5">
                   Artikel
@@ -148,24 +147,24 @@ export function ArticleList({ articles, onRestock, onEdit }: ArticleListProps) {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8EBE8]">
+            <tbody className="divide-y divide-line-soft">
               {articles.map((art) => (
                 <tr
                   key={art.id}
                   className={
-                    art.isActive ? 'hover:bg-[#F7F8F7]' : 'bg-[#F7F8F7] text-[#4B5563]'
+                    art.isActive ? 'hover:bg-paper-2' : 'bg-paper-2 text-ink-3'
                   }
                 >
                   <td className="max-w-[24rem] min-w-[15rem] px-4 py-2.5 align-top">
                     <ArticleIdentity article={art} />
                   </td>
-                  <td className="px-3 py-2.5 align-top font-mono text-[11.5px] whitespace-nowrap text-[#374151]">
+                  <td className="px-3 py-2.5 align-top font-mono text-xs whitespace-nowrap text-ink-2">
                     {art.shelfLocation}
                   </td>
-                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#374151] tabular-nums">
+                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-2 tabular-nums">
                     {formatNumber(art.stockQuantity)} {art.unit}
                   </td>
-                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
+                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-3 tabular-nums">
                     {art.reservedQuantity > 0
                       ? `${formatNumber(art.reservedQuantity)} ${art.unit}`
                       : '–'}
@@ -173,13 +172,13 @@ export function ArticleList({ articles, onRestock, onEdit }: ArticleListProps) {
                   <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
                     <StockLevel article={art} />
                   </td>
-                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums">
+                  <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-3 tabular-nums">
                     {formatNumber(art.minStockLevel)} {art.unit}
                   </td>
                   <td className="min-w-[11.5rem] px-3 py-2.5 align-top">
                     <ArticleTags article={art} />
                   </td>
-                  <td className="px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                  <td className="px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-ink tabular-nums">
                     {formatSek(art.unitPriceSek)}
                   </td>
                   <td className="px-3 py-2 text-right align-top whitespace-nowrap">
@@ -201,43 +200,43 @@ export function ArticleList({ articles, onRestock, onEdit }: ArticleListProps) {
         {articles.map((art) => (
           <li
             key={art.id}
-            className={`rounded-[6px] border border-[#D9DDD9] p-3.5 text-xs ${art.isActive ? 'bg-white' : 'bg-[#F7F8F7]'}`}
+            className={`rounded-xs border border-line p-3.5 text-xs ${art.isActive ? 'bg-white' : 'bg-paper-2'}`}
           >
             <div className="flex items-start justify-between gap-3">
               <ArticleIdentity article={art} />
-              <span className="shrink-0 font-mono text-[11.5px] text-[#4B5563]">
+              <span className="shrink-0 font-mono text-xs text-ink-3">
                 {art.shelfLocation}
               </span>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 tabular-nums">
               <div className="min-w-0">
-                <dt className="text-[11px] text-[#4B5563]">Ledigt</dt>
+                <dt className="text-xs text-ink-3">Ledigt</dt>
                 <dd>
                   <StockLevel article={art} compact />
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-[11px] text-[#4B5563]">Beställ vid</dt>
-                <dd className="font-medium text-[#111827]">
+                <dt className="text-xs text-ink-3">Beställ vid</dt>
+                <dd className="font-medium text-ink">
                   {formatNumber(art.minStockLevel)} {art.unit}
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-[11px] text-[#4B5563]">I lager</dt>
-                <dd className="text-[#374151]">
+                <dt className="text-xs text-ink-3">I lager</dt>
+                <dd className="text-ink-2">
                   {formatNumber(art.stockQuantity)} {art.unit}
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-[11px] text-[#4B5563]">Reserverat</dt>
-                <dd className="text-[#374151]">
+                <dt className="text-xs text-ink-3">Reserverat</dt>
+                <dd className="text-ink-2">
                   {formatNumber(art.reservedQuantity)} {art.unit}
                 </dd>
               </div>
             </dl>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EBE8] pt-2.5">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-2.5">
               <ArticleTags article={art} />
-              <span className="font-medium text-[#111827] tabular-nums">
+              <span className="font-medium text-ink tabular-nums">
                 {formatSek(art.unitPriceSek)}/{art.unit}
               </span>
             </div>

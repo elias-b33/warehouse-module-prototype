@@ -12,10 +12,10 @@ import {
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useToast } from '../ui/ToastProvider'
+import { useToast } from '../ui/useToast'
 import { formatNumber, formatWeight } from '../../lib/format'
 import type { PicklistDetailDto } from '../../types/api'
-import { ConfirmActionModal } from './ConfirmActionModal'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
 
 interface WarehousePickModeProps {
   picklist: PicklistDetailDto
@@ -477,7 +477,7 @@ export function WarehousePickMode({
         </div>
       </div>
 
-      <ConfirmActionModal
+      <ConfirmDialog
         open={confirmPackOpen}
         title="Alla rader är inte plockade"
         subtitle={`${picklist.picklistNumber} · ${incompleteItems.length} av ${sortedItems.length} rader`}
@@ -523,7 +523,7 @@ export function WarehousePickMode({
           Saknas något i lagret? Välj ”Fortsätt plocka” och kontakta
           arbetsledningen innan listan packas.
         </p>
-      </ConfirmActionModal>
+      </ConfirmDialog>
     </section>
   )
 }

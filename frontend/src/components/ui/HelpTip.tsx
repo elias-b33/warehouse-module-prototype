@@ -96,8 +96,8 @@ export function HelpTip({
         className={
           triggerClassName ??
           (trigger
-            ? 'cursor-help rounded-[3px] underline decoration-[#9CA3AF] decoration-dotted underline-offset-2 focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none'
-            : 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-[#6B7280] hover:text-[#134E4A] focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none')
+            ? 'cursor-help rounded-xs underline decoration-line-strong decoration-dotted underline-offset-2 focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none'
+            : 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-ink-4 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none')
         }
       >
         {trigger ?? <HelpCircle aria-hidden="true" className="h-3.5 w-3.5" />}
@@ -114,7 +114,7 @@ export function HelpTip({
               width: TOOLTIP_WIDTH,
               transform: position.placeAbove ? 'translateY(-100%)' : undefined,
             }}
-            className="pointer-events-none z-[60] rounded-[5px] border border-[#1F2937] bg-[#1F2937] px-3 py-2 text-left text-[11.5px] leading-snug font-normal tracking-normal text-white normal-case shadow-lg"
+            className="pointer-events-none z-[60] rounded-xs border border-ink-2 bg-ink-2 px-3 py-2 text-left text-xs leading-snug font-normal tracking-normal text-white normal-case shadow-lg"
           >
             <span className="mb-0.5 block font-semibold">{label}</span>
             {children}

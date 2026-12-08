@@ -15,9 +15,9 @@ import type {
   TransportOrderDto,
 } from '../../types/api'
 import { Drawer } from '../ui/Drawer'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, describedBy, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, describedBy, inputClass } from '../ui/controls'
 import { BOOKABLE_PICKLIST_STATUSES } from './transportFlow'
 
 const VEHICLE_PRESETS = [
@@ -182,13 +182,13 @@ export function BookTransportDrawer({
     >
       <form id="book-transport-form" noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {initialProblem && (
-          <p role="status" className="rounded-[5px] border border-[#F2D9A6] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+          <p role="status" className="rounded-xs border border-warn-line bg-warn-softer px-3 py-2 text-xs text-warn-strong">
             {initialProblem}
           </p>
         )}
 
         {bookable.length === 0 ? (
-          <p className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-3 py-3 text-xs text-[#374151]">
+          <p className="rounded-xs border border-line bg-paper-2 px-3 py-3 text-xs text-ink-2">
             Det finns ingen plocklista att boka just nu. En plocklista kan bokas när den är
             godkänd och inte redan har en aktiv transport. Godkänn plocklistor under
             ”Plocklistor &amp; AI”.
@@ -224,7 +224,7 @@ export function BookTransportDrawer({
         )}
 
         <fieldset>
-          <legend className="text-xs font-medium text-[#374151]">Välj fordon</legend>
+          <legend className="text-xs font-medium text-ink-2">Välj fordon</legend>
           <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {VEHICLE_PRESETS.map((preset) => {
               const tooSmall = loadKg > preset.maxWeightKg
@@ -238,12 +238,12 @@ export function BookTransportDrawer({
                     setVehicleName(preset.name)
                     setMaxWeight(String(preset.maxWeightKg))
                   }}
-                  className={`rounded-[5px] border px-3 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none ${
-                    active ? 'border-[#134E4A] bg-[#134E4A]/[0.06] text-[#0F3F3C]' : 'border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F7F8F7]'
+                  className={`rounded-xs border px-3 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none ${
+                    active ? 'border-ink bg-marker-soft text-ink' : 'border-line-strong bg-white text-ink-2 hover:bg-paper-2'
                   }`}
                 >
                   <span className="block font-medium">{preset.name}</span>
-                  <span className={`block text-[11px] tabular-nums ${tooSmall ? 'font-medium text-[#B91C1C]' : 'text-[#4B5563]'}`}>
+                  <span className={`block text-xs tabular-nums ${tooSmall ? 'font-medium text-danger' : 'text-ink-3'}`}>
                     Maxlast {formatWeight(preset.maxWeightKg)}
                     {tooSmall && selected ? ' — för liten för den här lasten' : ''}
                   </span>
@@ -281,8 +281,8 @@ export function BookTransportDrawer({
 
         {selected && maxKg !== null && (
           <div
-            className={`rounded-[5px] border p-3 text-xs ${
-              overweight ? 'border-[#E5B8B8] bg-[#FEF2F2] text-[#7F1D1D]' : 'border-[#D9DDD9] bg-[#F7F8F7] text-[#374151]'
+            className={`rounded-xs border p-3 text-xs ${
+              overweight ? 'border-danger-line bg-danger-soft text-danger-ink' : 'border-line bg-paper-2 text-ink-2'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 font-medium tabular-nums">
@@ -291,13 +291,13 @@ export function BookTransportDrawer({
                 {formatWeight(loadKg)} av {formatWeight(maxKg)} ({formatPercent(loadPct)})
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8E5]" aria-hidden="true">
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-paper-3" aria-hidden="true">
               <div
-                className={`h-full ${overweight ? 'bg-[#B91C1C]' : loadPct >= 85 ? 'bg-[#B45309]' : 'bg-[#134E4A]'}`}
+                className={`h-full ${overweight ? 'bg-danger' : loadPct >= 85 ? 'bg-warn' : 'bg-brand'}`}
                 style={{ width: `${Math.min(100, loadPct)}%` }}
               />
             </div>
-            <p className="mt-1.5 text-[11.5px]">
+            <p className="mt-1.5 text-xs">
               {overweight
                 ? 'För tungt för fordonet — välj ett större fordon eller dela upp leveransen.'
                 : loadPct >= 85
@@ -345,7 +345,7 @@ export function BookTransportDrawer({
         </Field>
 
         {serverError && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Transporten bokades inte: {serverError}
           </p>
         )}

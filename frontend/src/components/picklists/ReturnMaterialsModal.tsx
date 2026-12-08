@@ -1,7 +1,7 @@
 import { Loader2, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Modal } from '../ui/Modal'
-import { useToast } from '../ui/ToastProvider'
+import { useToast } from '../ui/useToast'
 import { api } from '../../lib/api'
 import {
   formatNumber,
@@ -18,7 +18,7 @@ import {
   btnSecondary,
   focusRing,
   inputBase,
-} from './picklistStyles'
+} from '../ui/controls'
 
 interface ReturnMaterialsModalProps {
   /** Render the modal only while it is open — state is fresh for every opening. */

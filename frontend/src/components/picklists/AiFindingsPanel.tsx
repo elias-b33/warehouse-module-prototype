@@ -42,7 +42,7 @@ import {
   btnSmallSecondary,
   focusRing,
   inputBase,
-} from './picklistStyles'
+} from '../ui/controls'
 
 interface AiFindingsPanelProps {
   picklist: PicklistDetailDto

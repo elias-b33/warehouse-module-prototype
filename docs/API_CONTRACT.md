@@ -296,6 +296,7 @@ Skapar en ny KMA-kontrollpunkt **eller** uppdaterar/växlar status på en befint
 ### `PUT /api/articles/{id}`
 - **Request Body (`UpdateArticleRequest`):** Samma artikelmetadata som `CreateArticleRequest` plus `isActive: boolean` (exkl. direkt `stockQuantity`; lagersaldo ändras via `/restock`, plockuttag eller retur för revisionsspårbarhet, alternativt via valfri `stockAdjustmentDelta` som loggar `Justering`).
 - **Response `200 OK`:** `ArticleDto`
+- **`400 Bad Request`** om artikeln avaktiveras medan saldo är reserverat på godkända plocklistor, eller om `stockAdjustmentDelta` skulle ge ett saldo under det reserverade.
 
 ### `POST /api/articles/{id}/restock`
 - **Request Body (`RestockArticleRequest`):**
@@ -374,6 +375,7 @@ Skapar en ny KMA-kontrollpunkt **eller** uppdaterar/växlar status på en befint
 }
 ```
 - **Response `201 Created`:** `AccessoryRuleDto`
+- **`409 Conflict`** om en aktiv regel för samma artikelpar och regeltyp redan finns. **`400 Bad Request`** om både `quantityRatio` och `minQuantity` är 0 (regeln skulle aldrig slå till).
 
 ### `DELETE /api/accessory-rules/{id}`
 - **Response `204 No Content`**
@@ -668,6 +670,9 @@ Registrerar retur av oanvänt material från byggarbetsplats → återför `stoc
 ### `POST /api/transports`
 Bokar transport för en plocklista. Kontrollerar maxlast (`totalWeightKg <= vehicleMaxWeightKg`, returnerar `400 Bad Request` vid överlast) och köar `Transport-API`-synk.
 
+- **`400 Bad Request`** om plocklistan inte är godkänd (status `Utkast`/`AiGranskad`) eller redan levererad, om `plannedDate` ligger bakåt i tiden, eller om fordon/chaufför saknas.
+- **`409 Conflict`** om plocklistan redan har en aktiv transport.
+
 - **Request Body (`CreateTransportOrderRequest`):**
 ```json
 {
@@ -683,6 +688,10 @@ Bokar transport för en plocklista. Kontrollerar maxlast (`totalWeightKg <= vehi
 
 ### `POST /api/transports/{id}/status`
 Uppdaterar transportstatus (`Planerad` → `Lastad` → `UnderTransport` → `Levererad`). Vid `Levererad` krävs `recipientSignature`, `deliveredAt` sätts, länkad plocklista sätts till `Levererad` (inkl. lageruttag om ej redan gjort) och händelse loggas till `Transport-API` & `KMA-plattform`.
+
+- Status kan bara flyttas framåt och inte sättas till samma status igen (`400`).
+- Lastning, avfärd och kvittens kräver att plocklistan är `Packad` (eller senare) (`400`).
+- Vid kvittens görs lageruttaget **först**; avvisas det (t.ex. otillräckligt fysiskt saldo) sparas transporten inte som levererad (`400`).
 
 - **Request Body (`UpdateTransportStatusRequest`):**
 ```json
@@ -730,7 +739,9 @@ Uppdaterar transportstatus (`Planerad` → `Lastad` → `UnderTransport` → `Le
       "utilizationPercent": 25.3,
       "isOverBudget": false,
       "picklistCount": 2,
-      "lastFortnoxSyncAt": "2026-04-14T15:30:00Z"
+      "lastFortnoxSyncAt": "2026-04-14T15:30:00Z",
+      "lastProjectSummarySyncAt": "2026-04-14T15:30:00Z",
+      "hasUnsyncedChanges": true
     }
   ],
   "costByCategory": [
@@ -759,7 +770,9 @@ Uppdaterar transportstatus (`Planerad` → `Lastad` → `UnderTransport` → `Le
   ]
 }
 ```
-- **Response `200 OK` när `format=csv`:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="byggkma-ekonomi.csv"` (semikolonseparerad CSV med UTF-8 BOM för svensk Excel).
+- **Response `200 OK` när `format=csv`:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="byggkma-ekonomi.csv"` (semikolonseparerad CSV med UTF-8 BOM för svensk Excel; negativa tal skrivs med vanligt bindestreck `-` så att Excel läser dem som tal, och KMA-status skrivs läsbart, t.ex. "Åtgärd krävs").
+
+`lastProjectSummarySyncAt` är när projektets kostnadssammanställning senast skickades till Fortnox (`null` om aldrig). `hasUnsyncedChanges` är `true` när aktuella siffror skiljer sig från den senast skickade sammanställningen.
 
 ---
 
@@ -830,7 +843,7 @@ Skapar ett simulerat integrationsfel i Outbox-loggen (t.ex. HTTP 503 mot Fortnox
 - **Response `201 Created`:** `IntegrationSyncLogDto` (med `status: "Misslyckad"`)
 
 ### `POST /api/integrations/logs/{id}/retry`
-Kör om ett misslyckat eller köat Outbox-jobb, ökar `attempts`, uppdaterar `lastAttemptAt` och markerar som `Synkad`.
+Kör om ett misslyckat eller köat Outbox-jobb, ökar `attempts`, uppdaterar `lastAttemptAt` och markerar som `Synkad`. Ett redan synkat jobb körs inte om (`400`, skulle annars ge dubbla verifikationer i Fortnox). En misslyckad projektsammanställning byggs om med aktuella siffror i stället för att skicka den gamla payloaden.
 - **Response `200 OK`:** `IntegrationSyncLogDto`
 
 ### `POST /api/integrations/sync-economy/{projectId}`

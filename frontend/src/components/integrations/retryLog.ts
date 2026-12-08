@@ -1,7 +1,7 @@
 import { api } from '../../lib/api'
 import { getErrorMessage } from '../../lib/format'
 import type { IntegrationSyncLogDto } from '../../types/api'
-import type { useToast } from '../ui/ToastProvider'
+import type { useToast } from '../ui/useToast'
 import { SYSTEM_INFO, describeLog, explainError } from './integrationTerms'
 
 type Toast = ReturnType<typeof useToast>

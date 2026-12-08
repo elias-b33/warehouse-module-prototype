@@ -7,7 +7,7 @@ import { LogDetailsDrawer } from '../components/integrations/LogDetailsDrawer'
 import { SystemCards } from '../components/integrations/SystemCards'
 import { retryWithFeedback } from '../components/integrations/retryLog'
 import { ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
-import { useToast } from '../components/ui/ToastProvider'
+import { useToast } from '../components/ui/useToast'
 import { api } from '../lib/api'
 import { getErrorMessage } from '../lib/format'
 import { useAsyncData } from '../lib/useAsyncData'
@@ -129,10 +129,10 @@ export function IntegrationsView({ refreshSignal, onDataMutated }: IntegrationsV
 
       <p
         role="status"
-        className={`rounded-[6px] border px-4 py-3 text-xs ${
+        className={`rounded-xs border px-4 py-3 text-xs ${
           totalFailed > 0
-            ? 'border-[#E5B8B8] bg-[#FEF2F2] text-[#7F1D1D]'
-            : 'border-[#B6D9CE] bg-[#E6F4EE]/60 text-[#0F3F3C]'
+            ? 'border-danger-line bg-danger-soft text-danger-ink'
+            : 'border-ok-line bg-ok-soft/60 text-ok-strong'
         }`}
       >
         <strong className="font-semibold">

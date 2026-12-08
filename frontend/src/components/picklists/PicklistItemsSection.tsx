@@ -33,7 +33,7 @@ import {
   btnSmallSecondary,
   focusRing,
   inputBase,
-} from './picklistStyles'
+} from '../ui/controls'
 
 interface PicklistItemsSectionProps {
   picklist: PicklistDetailDto

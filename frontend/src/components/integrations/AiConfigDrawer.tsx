@@ -10,9 +10,9 @@ import type {
   UpdateAiConfigRequest,
 } from '../../types/api'
 import { Drawer } from '../ui/Drawer'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, describedBy, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, describedBy, inputClass } from '../ui/controls'
 import { aiTestAdvice, getPresetFacts, isRuleEnginePreset } from './aiTerms'
 
 interface AiConfigDrawerProps {
@@ -152,8 +152,8 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
         className="space-y-5"
       >
         <fieldset>
-          <legend className="text-xs font-semibold text-[#111827]">Var ska plocklistorna granskas?</legend>
-          <p className="mt-0.5 text-[11.5px] text-[#4B5563]">
+          <legend className="text-xs font-semibold text-ink">Var ska plocklistorna granskas?</legend>
+          <p className="mt-0.5 text-xs text-ink-3">
             Plocklistornas innehåll (artiklar, antal, projekt) skickas till den AI du väljer.
           </p>
           <div className="mt-2 grid grid-cols-1 gap-2">
@@ -163,8 +163,8 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
               return (
                 <label
                   key={p.id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-[5px] border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-[#134E4A]/40 ${
-                    active ? 'border-[#134E4A] bg-[#134E4A]/[0.05]' : 'border-[#D9DDD9] bg-white hover:bg-[#F7F8F7]'
+                  className={`flex cursor-pointer items-start gap-3 rounded-xs border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-ink/40 ${
+                    active ? 'border-ink bg-marker-soft' : 'border-line bg-white hover:bg-paper-2'
                   }`}
                 >
                   <input
@@ -174,12 +174,12 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
                     onChange={() => selectPreset(p)}
                     aria-labelledby={`preset-${p.id}-label`}
                     aria-describedby={`preset-${p.id}-desc`}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#134E4A]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
                   />
                   <span className="min-w-0">
-                    <span id={`preset-${p.id}-label`} className="block text-xs font-semibold text-[#111827]">{p.label}</span>
-                    <span id={`preset-${p.id}-desc`} className="mt-0.5 block text-[11.5px] leading-snug text-[#4B5563]">{p.complianceNote}</span>
-                    <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#374151]">
+                    <span id={`preset-${p.id}-label`} className="block text-xs font-semibold text-ink">{p.label}</span>
+                    <span id={`preset-${p.id}-desc`} className="mt-0.5 block text-xs leading-snug text-ink-3">{p.complianceNote}</span>
+                    <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-2">
                       <span>Data: <strong className="font-medium">{f.dataLocation}</strong></span>
                       <span>Internet: <strong className="font-medium">{f.internet}</strong></span>
                       <span>API-nyckel: <strong className="font-medium">{f.apiKey}</strong></span>
@@ -192,9 +192,9 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
         </fieldset>
 
         {!ruleEngine && preset && (
-          <div className="space-y-4 border-t border-[#E5E8E5] pt-4">
+          <div className="space-y-4 border-t border-line-soft pt-4">
             {facts && (
-              <p className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2 text-[11.5px] text-[#374151]">
+              <p className="rounded-xs border border-line bg-paper-2 px-3 py-2 text-xs text-ink-2">
                 Med de här inställningarna: <strong className="font-medium">{facts.dataLocation}</strong>.
               </p>
             )}
@@ -229,7 +229,7 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
             </Field>
             {preset.recommendedModels.length > 0 && (
               <div className="-mt-2">
-                <p className="text-[11px] text-[#4B5563]">Rekommenderade modeller:</p>
+                <p className="text-xs text-ink-3">Rekommenderade modeller:</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {preset.recommendedModels.map((m) => (
                     <button
@@ -237,10 +237,10 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
                       type="button"
                       aria-pressed={model === m}
                       onClick={() => setModel(m)}
-                      className={`min-h-8 rounded-[4px] border px-2 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none ${
+                      className={`min-h-8 rounded-xs border px-2 font-mono text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none ${
                         model === m
-                          ? 'border-[#134E4A] bg-[#134E4A] text-white'
-                          : 'border-[#CFD5D2] bg-[#F7F8F7] text-[#374151] hover:border-[#134E4A]'
+                          ? 'border-ink bg-marker font-semibold text-ink'
+                          : 'border-line-strong bg-paper-2 text-ink-2 hover:border-ink'
                       }`}
                     >
                       {m}
@@ -251,12 +251,12 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
             )}
 
             {preset.requiresApiKey ? (
-              <div className="rounded-[5px] border border-[#E5E8E5] bg-[#F7F8F7] p-3.5">
+              <div className="rounded-xs border border-line-soft bg-paper-2 p-3.5">
                 <Field
                   id="ai-api-key"
                   label={
                     <span className="inline-flex items-center gap-1.5">
-                      <KeyRound aria-hidden="true" className="h-3.5 w-3.5 text-[#134E4A]" />
+                      <KeyRound aria-hidden="true" className="h-3.5 w-3.5 text-ink" />
                       API-nyckel
                     </span>
                   }
@@ -284,7 +284,7 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
                   />
                 </Field>
                 {config.hasApiKey && (
-                  <label className="mt-2 flex min-h-8 items-center gap-2 text-[11.5px] text-[#374151]">
+                  <label className="mt-2 flex min-h-8 items-center gap-2 text-xs text-ink-2">
                     <input
                       type="checkbox"
                       checked={clearApiKey}
@@ -292,18 +292,18 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
                         setClearApiKey(e.target.checked)
                         if (e.target.checked) setApiKey('')
                       }}
-                      className="h-4 w-4 accent-[#134E4A]"
+                      className="h-4 w-4 accent-ink"
                     />
                     Ta bort den sparade nyckeln
                   </label>
                 )}
               </div>
             ) : (
-              <p className="text-[11.5px] text-[#4B5563]">Ingen API-nyckel behövs för det här valet.</p>
+              <p className="text-xs text-ink-3">Ingen API-nyckel behövs för det här valet.</p>
             )}
 
-            <details className="text-xs text-[#374151]">
-              <summary className="min-h-8 cursor-pointer py-1.5 font-medium text-[#134E4A]">
+            <details className="text-xs text-ink-2">
+              <summary className="min-h-8 cursor-pointer py-1.5 font-medium text-ink">
                 Avancerat
               </summary>
               <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -338,13 +338,13 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
           </div>
         )}
 
-        <p className="text-[11.5px] text-[#4B5563]">
+        <p className="text-xs text-ink-3">
           ”Spara och testa” sparar inställningarna och provar sedan anslutningen. Misslyckas testet
           används den lokala regelmotorn tills anslutningen fungerar.
         </p>
 
         {serverError && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Inställningarna sparades inte: {serverError}
           </p>
         )}
@@ -352,17 +352,17 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
         {testResult && (
           <div
             role="status"
-            className={`rounded-[6px] border p-3.5 text-xs ${
+            className={`rounded-xs border p-3.5 text-xs ${
               testResult.success
-                ? 'border-[#B6D9CE] bg-[#E6F4EE]/60 text-[#0F3F3C]'
-                : 'border-[#E5B8B8] bg-[#FEF2F2] text-[#7F1D1D]'
+                ? 'border-ok-line bg-ok-soft/60 text-ok-strong'
+                : 'border-danger-line bg-danger-soft text-danger-ink'
             }`}
           >
             <div className="flex items-start gap-2">
               {testResult.success ? (
-                <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#134E4A]" />
+                <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
               ) : (
-                <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+                <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
               )}
               <div className="min-w-0">
                 <p className="font-semibold">
@@ -373,8 +373,8 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
               </div>
             </div>
             {testResult.discoveredModels.length > 0 && (
-              <div className="mt-3 border-t border-[#B6D9CE]/70 pt-2.5">
-                <p className="text-[11px] font-medium">Modeller som finns på servern (välj och spara igen):</p>
+              <div className="mt-3 border-t border-ok-line/70 pt-2.5">
+                <p className="text-xs font-medium">Modeller som finns på servern (välj och spara igen):</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {testResult.discoveredModels.map((m) => (
                     <button
@@ -382,8 +382,8 @@ export function AiConfigDrawer({ config, onClose, onSaved }: AiConfigDrawerProps
                       type="button"
                       aria-pressed={model === m}
                       onClick={() => setModel(m)}
-                      className={`min-h-8 rounded-[4px] border px-2 font-mono text-[11px] focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none ${
-                        model === m ? 'border-[#134E4A] bg-[#134E4A] text-white' : 'border-[#B6D9CE] bg-white text-[#0F3F3C] hover:border-[#134E4A]'
+                      className={`min-h-8 rounded-xs border px-2 font-mono text-xs focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none ${
+                        model === m ? 'border-ink bg-marker font-semibold text-ink' : 'border-ok-line bg-white text-ink hover:border-ink'
                       }`}
                     >
                       {m}

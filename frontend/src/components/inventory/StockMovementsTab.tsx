@@ -15,8 +15,8 @@ import type {
 } from '../../types/api'
 import { EmptyState, ErrorBanner } from '../ui/StateBlocks'
 import { StockMovementBadge } from '../ui/StatusBadge'
-import { HelpTip } from '../common/HelpTip'
-import { buttonClass, selectFilterClass } from '../common/formStyles'
+import { HelpTip } from '../ui/HelpTip'
+import { buttonClass, selectFilterClass } from '../ui/controls'
 import { MOVEMENT_DESCRIPTIONS } from './inventoryTerms'
 
 const MOVEMENT_TYPES: StockMovementType[] = [
@@ -39,9 +39,9 @@ function QuantityChange({ mv }: { mv: StockMovementDto }) {
   // Reservations are recorded with a negative delta but do not change stock on the shelf.
   if (mv.movementType === 'Reservation') {
     return (
-      <span className="text-[#92400E]">
+      <span className="text-warn-strong">
         {formatNumber(Math.abs(mv.quantityDelta))} {mv.unit} bokat
-        <span className="block text-[11px] font-normal text-[#4B5563]">
+        <span className="block text-xs font-normal text-ink-3">
           saldot oförändrat
         </span>
       </span>
@@ -49,7 +49,7 @@ function QuantityChange({ mv }: { mv: StockMovementDto }) {
   }
   const positive = mv.quantityDelta > 0
   return (
-    <span className={positive ? 'text-[#134E4A]' : mv.quantityDelta < 0 ? 'text-[#B91C1C]' : 'text-[#4B5563]'}>
+    <span className={positive ? 'text-ink' : mv.quantityDelta < 0 ? 'text-danger' : 'text-ink-3'}>
       {positive ? '+' : ''}
       {formatNumber(mv.quantityDelta)} {mv.unit}
     </span>
@@ -77,7 +77,7 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-end gap-2.5">
         <div className="min-w-0">
-          <label htmlFor="mv-type" className="block text-[11px] font-medium text-[#4B5563]">
+          <label htmlFor="mv-type" className="block text-xs font-medium text-ink-3">
             Typ av händelse
           </label>
           <select
@@ -95,7 +95,7 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
           </select>
         </div>
         <div className="min-w-0 flex-1 sm:flex-none">
-          <label htmlFor="mv-article" className="block text-[11px] font-medium text-[#4B5563]">
+          <label htmlFor="mv-article" className="block text-xs font-medium text-ink-3">
             Artikel
           </label>
           <select
@@ -124,7 +124,7 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
             Rensa filter
           </button>
         )}
-        <p className="w-full text-[11.5px] text-[#4B5563] sm:ml-auto sm:w-auto" aria-live="polite">
+        <p className="w-full text-xs text-ink-3 sm:ml-auto sm:w-auto" aria-live="polite">
           {loading
             ? 'Hämtar…'
             : movements.length >= TAKE
@@ -133,8 +133,8 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
         </p>
       </div>
 
-      <details className="rounded-[5px] border border-[#D9DDD9] bg-white px-3.5 py-2 text-xs text-[#374151]">
-        <summary className="cursor-pointer font-medium text-[#134E4A]">
+      <details className="rounded-xs border border-line bg-white px-3.5 py-2 text-xs text-ink-2">
+        <summary className="cursor-pointer font-medium text-ink">
           Vad betyder typerna?
         </summary>
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
@@ -143,7 +143,7 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
               <dt className="w-24 shrink-0">
                 <StockMovementBadge type={t} />
               </dt>
-              <dd className="text-[11.5px] leading-snug text-[#4B5563]">{MOVEMENT_DESCRIPTIONS[t]}</dd>
+              <dd className="text-xs leading-snug text-ink-3">{MOVEMENT_DESCRIPTIONS[t]}</dd>
             </div>
           ))}
         </dl>
@@ -165,10 +165,10 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
         />
       ) : (
         <>
-          <div className={`hidden overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white md:block ${loading ? 'opacity-60' : ''}`}>
+          <div className={`hidden overflow-hidden rounded-xs border border-line bg-white md:block ${loading ? 'opacity-60' : ''}`}>
             <div className="relative overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11.5px] font-semibold text-[#374151]">
+                <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-2">
                   <tr>
                     <th scope="col" className="px-3 py-2.5 whitespace-nowrap">Händelse</th>
                     <th scope="col" className="px-3 py-2.5">Artikel</th>
@@ -183,37 +183,37 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
                     <th scope="col" className="min-w-[220px] px-3 py-2.5">Utförd av &amp; notering</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8EBE8]">
+                <tbody className="divide-y divide-line-soft">
                   {movements.map((mv) => (
-                    <tr key={mv.id} className="align-top hover:bg-[#F7F8F7]">
+                    <tr key={mv.id} className="align-top hover:bg-paper-2">
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <StockMovementBadge type={mv.movementType} />
-                        <p className="mt-1 text-[11px] text-[#4B5563] tabular-nums">
+                        <p className="mt-1 text-xs text-ink-3 tabular-nums">
                           {formatShortDateTime(mv.createdAt)}
                         </p>
                       </td>
                       <td className="px-3 py-2.5">
-                        <p className="font-mono text-[11.5px] text-[#4B5563]">{mv.articleSku}</p>
-                        <p className="font-medium text-[#111827]">{mv.articleName}</p>
+                        <p className="font-mono text-xs text-ink-3">{mv.articleSku}</p>
+                        <p className="font-medium text-ink">{mv.articleName}</p>
                         {mv.picklistNumber && (
-                          <p className="mt-0.5 text-[11px] text-[#4B5563]">
-                            Plocklista <span className="font-mono text-[#374151]">{mv.picklistNumber}</span>
+                          <p className="mt-0.5 text-xs text-ink-3">
+                            Plocklista <span className="font-mono text-ink-2">{mv.picklistNumber}</span>
                           </p>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">
                         <QuantityChange mv={mv} />
                       </td>
-                      <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                      <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap text-ink tabular-nums">
                         {formatNumber(mv.resultingStock)} {mv.unit}
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap text-[#4B5563] tabular-nums">
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap text-ink-3 tabular-nums">
                         {formatSek(mv.unitCostSek)}
                       </td>
                       <td className="px-3 py-2.5">
-                        <p className="font-medium text-[#111827]">{mv.performedBy}</p>
+                        <p className="font-medium text-ink">{mv.performedBy}</p>
                         {mv.note && (
-                          <p className="mt-0.5 text-[11.5px] leading-snug text-[#4B5563]">{mv.note}</p>
+                          <p className="mt-0.5 text-xs leading-snug text-ink-3">{mv.note}</p>
                         )}
                       </td>
                     </tr>
@@ -225,24 +225,24 @@ export function StockMovementsTab({ articles, version }: StockMovementsTabProps)
 
           <ul className={`space-y-2 md:hidden ${loading ? 'opacity-60' : ''}`} aria-label="Lagerhändelser">
             {movements.map((mv) => (
-              <li key={mv.id} className="rounded-[6px] border border-[#D9DDD9] bg-white p-3 text-xs">
+              <li key={mv.id} className="rounded-xs border border-line bg-white p-3 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <StockMovementBadge type={mv.movementType} />
-                    <p className="mt-1 font-medium text-[#111827]">{mv.articleName}</p>
-                    <p className="font-mono text-[11px] text-[#4B5563]">
+                    <p className="mt-1 font-medium text-ink">{mv.articleName}</p>
+                    <p className="font-mono text-xs text-ink-3">
                       {mv.articleSku}
                       {mv.picklistNumber ? ` · ${mv.picklistNumber}` : ''}
                     </p>
                   </div>
                   <div className="shrink-0 text-right font-semibold tabular-nums">
                     <QuantityChange mv={mv} />
-                    <p className="text-[11px] font-normal text-[#4B5563]">
+                    <p className="text-xs font-normal text-ink-3">
                       Saldo {formatNumber(mv.resultingStock)} {mv.unit}
                     </p>
                   </div>
                 </div>
-                <p className="mt-2 text-[11px] text-[#4B5563]">
+                <p className="mt-2 text-xs text-ink-3">
                   {formatShortDateTime(mv.createdAt)} · {mv.performedBy}
                   {mv.note ? ` — ${mv.note}` : ''}
                 </p>

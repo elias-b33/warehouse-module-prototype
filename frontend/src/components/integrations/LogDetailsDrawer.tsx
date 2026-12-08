@@ -4,8 +4,8 @@ import { formatDateTime, formatJsonPretty } from '../../lib/format'
 import type { IntegrationSyncLogDto } from '../../types/api'
 import { Drawer } from '../ui/Drawer'
 import { IntegrationSyncStatusBadge } from '../ui/StatusBadge'
-import { useToast } from '../ui/ToastProvider'
-import { buttonClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { buttonClass } from '../ui/controls'
 import { SYSTEM_INFO, canRetry, eventText, explainError, isSimulated } from './integrationTerms'
 
 interface LogDetailsDrawerProps {
@@ -56,77 +56,77 @@ export function LogDetailsDrawer({ log, retrying, onRetry, onClose }: LogDetails
         <div className="flex flex-wrap items-center gap-2">
           <IntegrationSyncStatusBadge status={log.status} />
           {isSimulated(log) && (
-            <span className="rounded-[3px] bg-[#ECEEEB] px-1.5 py-0.5 text-[11px] font-semibold text-[#374151]">
+            <span className="rounded-xs bg-paper-3 px-1.5 py-0.5 text-xs font-semibold text-ink-2">
               Testhändelse (simulerat fel)
             </span>
           )}
         </div>
 
         {why ? (
-          <div className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] p-3 text-[#7F1D1D]">
+          <div className="rounded-xs border border-danger-line bg-danger-soft p-3 text-danger-ink">
             <p className="font-semibold">{why.summary}</p>
             <p className="mt-0.5">{why.action}</p>
-            {system && <p className="mt-1.5 text-[11.5px]">{system.ifFailing}</p>}
+            {system && <p className="mt-1.5 text-xs">{system.ifFailing}</p>}
           </div>
         ) : log.status === 'Köad' ? (
-          <p className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] p-3 text-[#374151]">
+          <p className="rounded-xs border border-line bg-paper-2 p-3 text-ink-2">
             Överföringen väntar på att skickas. Du kan skicka den direkt med ”Försök igen”.
           </p>
         ) : (
-          <p className="rounded-[5px] border border-[#B6D9CE] bg-[#E6F4EE]/60 p-3 text-[#0F3F3C]">
+          <p className="rounded-xs border border-ok-line bg-ok-soft/60 p-3 text-ok-strong">
             Mottaget av {system?.title ?? log.systemName}. {log.responseMessage}
           </p>
         )}
 
-        <dl className="grid grid-cols-2 gap-3 rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] p-3.5">
+        <dl className="grid grid-cols-2 gap-3 rounded-xs border border-line bg-paper-2 p-3.5">
           <div>
-            <dt className="text-[11px] font-medium text-[#4B5563]">Skapad</dt>
-            <dd className="mt-0.5 text-[#111827] tabular-nums">{formatDateTime(log.createdAt)}</dd>
+            <dt className="text-xs font-medium text-ink-3">Skapad</dt>
+            <dd className="mt-0.5 text-ink tabular-nums">{formatDateTime(log.createdAt)}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-medium text-[#4B5563]">Senaste försök</dt>
-            <dd className="mt-0.5 text-[#111827] tabular-nums">{formatDateTime(log.lastAttemptAt)}</dd>
+            <dt className="text-xs font-medium text-ink-3">Senaste försök</dt>
+            <dd className="mt-0.5 text-ink tabular-nums">{formatDateTime(log.lastAttemptAt)}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-medium text-[#4B5563]">Antal försök</dt>
-            <dd className="mt-0.5 text-[#111827] tabular-nums">{log.attempts}</dd>
+            <dt className="text-xs font-medium text-ink-3">Antal försök</dt>
+            <dd className="mt-0.5 text-ink tabular-nums">{log.attempts}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-medium text-[#4B5563]">Referens</dt>
-            <dd className="mt-0.5 font-mono text-[#111827]">{log.referenceId}</dd>
+            <dt className="text-xs font-medium text-ink-3">Referens</dt>
+            <dd className="mt-0.5 font-mono text-ink">{log.referenceId}</dd>
           </div>
         </dl>
 
-        <details className="rounded-[5px] border border-[#D9DDD9] bg-white px-3.5 py-2">
-          <summary className="min-h-8 cursor-pointer py-1.5 font-medium text-[#134E4A]">
+        <details className="rounded-xs border border-line bg-white px-3.5 py-2">
+          <summary className="min-h-8 cursor-pointer py-1.5 font-medium text-ink">
             Teknisk information (för administratörer)
           </summary>
           <dl className="mt-2 space-y-2">
             <div>
-              <dt className="text-[11px] font-medium text-[#4B5563]">Händelsetyp</dt>
-              <dd className="font-mono text-[#111827]">{log.eventType}</dd>
+              <dt className="text-xs font-medium text-ink-3">Händelsetyp</dt>
+              <dd className="font-mono text-ink">{log.eventType}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium text-[#4B5563]">Svar från systemet</dt>
-              <dd className="break-words text-[#111827]">{log.responseMessage ?? '—'}</dd>
+              <dt className="text-xs font-medium text-ink-3">Svar från systemet</dt>
+              <dd className="break-words text-ink">{log.responseMessage ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-medium text-[#4B5563]">Kö-id</dt>
-              <dd className="font-mono text-[#111827]">#{log.id}</dd>
+              <dt className="text-xs font-medium text-ink-3">Kö-id</dt>
+              <dd className="font-mono text-ink">#{log.id}</dd>
             </div>
           </dl>
           <div className="mt-3 mb-1.5 flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#111827]">Skickad data (JSON)</span>
+            <span className="font-semibold text-ink">Skickad data (JSON)</span>
             <button type="button" onClick={() => void copy()} className={buttonClass('secondary', 'sm')}>
               {copied ? (
-                <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#134E4A]" />
+                <Check aria-hidden="true" className="h-3.5 w-3.5 text-ink" />
               ) : (
                 <Copy aria-hidden="true" className="h-3.5 w-3.5" />
               )}
               {copied ? 'Kopierad' : 'Kopiera'}
             </button>
           </div>
-          <pre className="mb-2 max-h-[360px] overflow-auto rounded-[5px] border border-[#2C3338] bg-[#161B1D] p-3.5 font-mono text-[11.5px] leading-relaxed text-[#A7F3D0]">
+          <pre className="mb-2 max-h-[360px] overflow-auto rounded-xs border border-night-line bg-night-2 p-3.5 font-mono text-xs leading-relaxed text-ok-line">
             {formatJsonPretty(log.payloadJson)}
           </pre>
         </details>

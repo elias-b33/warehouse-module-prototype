@@ -13,7 +13,7 @@ import type { PicklistDetailDto, TransportOrderDto } from '../../types/api'
 import { Modal } from '../ui/Modal'
 import { ErrorBanner } from '../ui/StateBlocks'
 import { ShelfBadge } from '../ui/StatusBadge'
-import { buttonClass } from '../common/formStyles'
+import { buttonClass } from '../ui/controls'
 
 /**
  * While the waybill is open, print only the waybill copy rendered outside #root.
@@ -31,46 +31,46 @@ function WaybillDocument({
 }) {
   const delivered = transport.status === 'Levererad'
   return (
-    <div className="space-y-5 text-xs text-[#1F2937]">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#111827] pb-4">
+    <div className="space-y-5 text-xs text-ink">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink pb-4">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] font-semibold tracking-widest text-[#4B5563] uppercase">
+          <p className="font-mono text-xs font-semibold text-ink-3">
             Följesedel / materialleverans
           </p>
-          <p className="mt-1 text-lg font-semibold text-[#111827]">ByggKMA Centrallager AB</p>
-          <p className="text-[#4B5563]">Logistikgatan 12, 171 54 Solna</p>
+          <p className="mt-1 text-lg font-semibold text-ink">ByggKMA Centrallager AB</p>
+          <p className="text-ink-3">Logistikgatan 12, 171 54 Solna</p>
         </div>
         <div className="text-right tabular-nums">
-          <p className="font-mono text-sm font-bold text-[#111827]">{transport.transportNumber}</p>
-          <p className="text-[#374151]">
+          <p className="font-mono text-sm font-bold text-ink">{transport.transportNumber}</p>
+          <p className="text-ink-2">
             Plocklista: <strong>{transport.picklistNumber}</strong>
           </p>
-          <p className="text-[#374151]">Planerad: {formatDate(transport.plannedDate)}</p>
+          <p className="text-ink-2">Planerad: {formatDate(transport.plannedDate)}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
-        <div className="min-w-0 rounded-[5px] border border-[#D9DDD9] p-3.5">
-          <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+        <div className="min-w-0 rounded-xs border border-line p-3.5">
+          <p className="text-xs font-semibold text-ink-3">
             Mottagare &amp; arbetsplats
           </p>
-          <p className="mt-1 font-semibold text-[#111827]">
+          <p className="mt-1 font-semibold text-ink">
             {transport.projectCode} — {transport.projectName}
           </p>
-          <p className="mt-0.5 text-[#374151]">{transport.deliveryAddress}</p>
+          <p className="mt-0.5 text-ink-2">{transport.deliveryAddress}</p>
           {picklist?.notes && (
-            <p className="mt-2 border-t border-[#E8EBE8] pt-2 text-[11.5px] text-[#374151]">
+            <p className="mt-2 border-t border-line-soft pt-2 text-xs text-ink-2">
               <strong>Instruktion:</strong> {picklist.notes}
             </p>
           )}
         </div>
-        <div className="min-w-0 rounded-[5px] border border-[#D9DDD9] p-3.5">
-          <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+        <div className="min-w-0 rounded-xs border border-line p-3.5">
+          <p className="text-xs font-semibold text-ink-3">
             Transport &amp; vikt
           </p>
-          <p className="mt-1 font-semibold text-[#111827]">{transport.vehicleName}</p>
-          <p className="mt-0.5 text-[#374151]">Chaufför: {transport.driverName}</p>
-          <p className="mt-0.5 text-[#374151] tabular-nums">
+          <p className="mt-1 font-semibold text-ink">{transport.vehicleName}</p>
+          <p className="mt-0.5 text-ink-2">Chaufför: {transport.driverName}</p>
+          <p className="mt-0.5 text-ink-2 tabular-nums">
             Bruttovikt: <strong>{formatWeight(transport.totalWeightKg)}</strong> (fordonets maxlast{' '}
             {formatWeight(transport.vehicleMaxWeightKg)})
           </p>
@@ -79,10 +79,10 @@ function WaybillDocument({
 
       {picklist && (
         <>
-          <div className="relative overflow-x-auto rounded-[5px] border border-[#D9DDD9] print:overflow-visible">
+          <div className="relative overflow-x-auto rounded-xs border border-line print:overflow-visible">
             <table className="w-full text-left text-xs">
               <caption className="sr-only">Artiklar på följesedeln</caption>
-              <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11.5px] font-semibold text-[#374151]">
+              <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-2">
                 <tr>
                   <th scope="col" className="px-3 py-2 whitespace-nowrap">Hylla</th>
                   <th scope="col" className="px-3 py-2">Artikel</th>
@@ -98,17 +98,17 @@ function WaybillDocument({
                   <th scope="col" className="px-3 py-2 text-right whitespace-nowrap">Vikt</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBE8]">
+              <tbody className="divide-y divide-line-soft">
                 {picklist.items.map((item) => (
                   <tr key={item.id} className="break-inside-avoid">
                     <td className="px-3 py-2 whitespace-nowrap">
                       <ShelfBadge location={item.shelfLocationSnapshot} />
                     </td>
                     <td className="min-w-[12rem] px-3 py-2">
-                      <p className="font-mono text-[11px] text-[#4B5563]">{item.articleSku}</p>
-                      <p className="font-medium text-[#111827]">{item.articleName}</p>
+                      <p className="font-mono text-xs text-ink-3">{item.articleSku}</p>
+                      <p className="font-medium text-ink">{item.articleName}</p>
                     </td>
-                    <td className="px-3 py-2 text-[11.5px] text-[#374151]">
+                    <td className="px-3 py-2 text-xs text-ink-2">
                       {item.ecoCertification}
                       {item.safetyDataSheetCode
                         ? ` · ${formatSafetyDataSheetCode(item.safetyDataSheetCode)}`
@@ -137,29 +137,29 @@ function WaybillDocument({
             </table>
           </div>
 
-          <div className="break-inside-avoid border-l-[3px] border-[#134E4A] bg-[#F7F8F7] py-2 pr-3 pl-3 text-[11.5px] text-[#374151]">
-            <strong className="text-[#111827]">Säkerhetsdatablad och KMA-underlag finns digitalt i ByggKMA.</strong>{' '}
+          <div className="break-inside-avoid border-l-[3px] border-ink bg-paper-2 py-2 pr-3 pl-3 text-xs text-ink-2">
+            <strong className="text-ink">Säkerhetsdatablad och KMA-underlag finns digitalt i ByggKMA.</strong>{' '}
             Projektets krav: {picklist.project.kmaRequirements}
           </div>
 
-          <div className="grid break-inside-avoid grid-cols-2 gap-6 border-t border-[#D9DDD9] pt-4">
+          <div className="grid break-inside-avoid grid-cols-2 gap-6 border-t border-line pt-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+              <p className="text-xs font-semibold text-ink-3">
                 Avsändare (centrallager)
               </p>
-              <p className="mt-3 border-b border-[#CFD5D2] pb-1 font-medium">{picklist.createdBy}</p>
+              <p className="mt-3 border-b border-line-strong pb-1 font-medium">{picklist.createdBy}</p>
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+              <p className="text-xs font-semibold text-ink-3">
                 Mottagarens kvittens
               </p>
-              <p className="mt-3 border-b border-[#CFD5D2] pb-1 font-semibold text-[#111827]">
+              <p className="mt-3 border-b border-line-strong pb-1 font-semibold text-ink">
                 {transport.recipientSignature
                   ? `${transport.recipientSignature} (${formatDateTime(transport.deliveredAt)})`
                   : ' '}
               </p>
               {!transport.recipientSignature && (
-                <p className="mt-1 text-[11px] text-[#4B5563]">Namnförtydligande och datum</p>
+                <p className="mt-1 text-xs text-ink-3">Namnförtydligande och datum</p>
               )}
             </div>
           </div>
@@ -208,7 +208,7 @@ export function WaybillModal({ transport, onClose }: WaybillModalProps) {
         {error ? (
           <ErrorBanner title="Artikelraderna kunde inte hämtas" message={error} onRetry={reload} />
         ) : loading && !picklist ? (
-          <p className="py-6 text-center text-xs text-[#4B5563]" role="status">
+          <p className="py-6 text-center text-xs text-ink-3" role="status">
             Hämtar artiklar…
           </p>
         ) : null}

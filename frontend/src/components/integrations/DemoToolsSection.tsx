@@ -4,9 +4,9 @@ import { api } from '../../lib/api'
 import { getErrorMessage } from '../../lib/format'
 import type { IntegrationSyncLogDto, IntegrationSystemName } from '../../types/api'
 import { Modal } from '../ui/Modal'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, inputClass } from '../ui/controls'
 import { ALL_SYSTEMS, SYSTEM_INFO } from './integrationTerms'
 
 const QUICK_DEFAULTS: Record<IntegrationSystemName, { eventType: string; ref: string; msg: string }> = {
@@ -67,13 +67,13 @@ export function DemoToolsSection({ onCreated }: DemoToolsSectionProps) {
   }
 
   return (
-    <details className="rounded-[6px] border border-dashed border-[#CFD5D2] bg-[#FAFAF9] px-4 py-2 text-xs">
-      <summary className="flex min-h-8 cursor-pointer items-center gap-2 py-1.5 font-medium text-[#374151]">
+    <details className="rounded-xs border border-dashed border-line-strong bg-paper-2 px-4 py-2 text-xs">
+      <summary className="flex min-h-8 cursor-pointer items-center gap-2 py-1.5 font-medium text-ink-2">
         <FlaskConical aria-hidden="true" className="h-3.5 w-3.5" />
         Demo och test: simulera fel
       </summary>
       <div className="space-y-3 pt-2 pb-2">
-        <p className="max-w-3xl text-[#4B5563]">
+        <p className="max-w-3xl text-ink-3">
           Används för att visa hur ByggKMA hanterar avbrott. Ett testfel skapar en misslyckad
           överföring (märkt ”Test”) som du sedan kan skicka igen. Inga riktiga system påverkas.
         </p>

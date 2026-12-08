@@ -15,15 +15,15 @@ import type {
 import { Drawer } from '../ui/Drawer'
 import { EmptyState } from '../ui/StateBlocks'
 import { AccessoryRuleTypeBadge } from '../ui/StatusBadge'
-import { useToast } from '../ui/ToastProvider'
-import { ConfirmDialog } from '../common/ConfirmDialog'
-import { Field } from '../common/Field'
+import { useToast } from '../ui/useToast'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { Field } from '../ui/Field'
 import {
   buttonClass,
   describedBy,
   iconButtonClass,
   inputClass,
-} from '../common/formStyles'
+} from '../ui/controls'
 import {
   RULE_TYPE_DESCRIPTIONS,
   describeRatio,
@@ -88,7 +88,7 @@ export function AccessoryRulesTab({
   return (
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-3xl text-xs leading-relaxed text-[#374151]">
+        <p className="max-w-3xl text-xs leading-relaxed text-ink-2">
           Tillbehörsregler talar om för granskningen av plocklistor vilka
           artiklar som hör ihop. När en plocklista innehåller artikeln till
           vänster kontrollerar granskningen att artikeln till höger finns med i
@@ -113,33 +113,33 @@ export function AccessoryRulesTab({
           description="Skapa en regel, t.ex. ”gipsskruv krävs till gipsskivor”, så kontrolleras den automatiskt i nästa granskning."
         />
       ) : (
-        <ul className="divide-y divide-[#E8EBE8] overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-xs border border-line bg-white">
           {rules.map((rule) => (
             <li
               key={rule.id}
               className="grid grid-cols-1 gap-3 px-4 py-3 text-xs lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,12rem)_auto] lg:items-center"
             >
               <div className="min-w-0">
-                <p className="text-[11px] text-[#4B5563]">Om plocklistan innehåller</p>
-                <p className="font-mono text-[11.5px] text-[#4B5563]">{rule.sourceArticleSku}</p>
-                <p className="font-medium text-[#111827]">{rule.sourceArticleName}</p>
+                <p className="text-xs text-ink-3">Om plocklistan innehåller</p>
+                <p className="font-mono text-xs text-ink-3">{rule.sourceArticleSku}</p>
+                <p className="font-medium text-ink">{rule.sourceArticleName}</p>
               </div>
               <div className="flex items-center gap-2">
-                <ArrowRight aria-hidden="true" className="hidden h-3.5 w-3.5 text-[#6B7280] lg:block" />
+                <ArrowRight aria-hidden="true" className="hidden h-3.5 w-3.5 text-ink-4 lg:block" />
                 <AccessoryRuleTypeBadge ruleType={rule.ruleType} />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] text-[#4B5563]">
+                <p className="text-xs text-ink-3">
                   {rule.ruleType === 'Inkompatibel' ? '…får den inte kombineras med' : '…ska den här följa med'}
                 </p>
-                <p className="font-mono text-[11.5px] text-[#4B5563]">{rule.requiredArticleSku}</p>
-                <p className="font-medium text-[#111827]">{rule.requiredArticleName}</p>
+                <p className="font-mono text-xs text-ink-3">{rule.requiredArticleSku}</p>
+                <p className="font-medium text-ink">{rule.requiredArticleName}</p>
               </div>
               <div className="min-w-0">
-                <p className="font-medium text-[#111827] tabular-nums">
+                <p className="font-medium text-ink tabular-nums">
                   {ruleQuantityText(rule, unitById.get(rule.sourceArticleId))}
                 </p>
-                <p className="mt-0.5 text-[11.5px] leading-snug text-[#4B5563]">{rule.description}</p>
+                <p className="mt-0.5 text-xs leading-snug text-ink-3">{rule.description}</p>
               </div>
               <div className="flex justify-end">
                 <button
@@ -311,13 +311,13 @@ function CreateRuleDrawer({
         </Field>
 
         <fieldset>
-          <legend className="text-xs font-medium text-[#374151]">Typ av regel</legend>
+          <legend className="text-xs font-medium text-ink-2">Typ av regel</legend>
           <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {RULE_TYPES.map((rt) => (
               <label
                 key={rt}
-                className={`flex cursor-pointer gap-2 rounded-[5px] border p-2.5 text-xs focus-within:ring-2 focus-within:ring-[#134E4A]/40 ${
-                  ruleType === rt ? 'border-[#134E4A] bg-[#134E4A]/[0.05]' : 'border-[#CFD5D2] bg-white hover:bg-[#F7F8F7]'
+                className={`flex cursor-pointer gap-2 rounded-xs border p-2.5 text-xs focus-within:ring-2 focus-within:ring-ink/40 ${
+                  ruleType === rt ? 'border-ink bg-marker-soft' : 'border-line-strong bg-white hover:bg-paper-2'
                 }`}
               >
                 <input
@@ -326,11 +326,11 @@ function CreateRuleDrawer({
                   value={rt}
                   checked={ruleType === rt}
                   onChange={() => setRuleType(rt)}
-                  className="mt-0.5 accent-[#134E4A]"
+                  className="mt-0.5 accent-ink"
                 />
                 <span>
-                  <span className="block font-semibold text-[#111827]">{ACCESSORY_RULE_TYPE_LABELS[rt]}</span>
-                  <span className="mt-0.5 block text-[11.5px] leading-snug text-[#4B5563]">{RULE_TYPE_DESCRIPTIONS[rt]}</span>
+                  <span className="block font-semibold text-ink">{ACCESSORY_RULE_TYPE_LABELS[rt]}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">{RULE_TYPE_DESCRIPTIONS[rt]}</span>
                 </span>
               </label>
             ))}
@@ -392,7 +392,7 @@ function CreateRuleDrawer({
         )}
 
         {source && required && sourceId !== requiredId && (
-          <p className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2 text-xs text-[#374151]">
+          <p className="rounded-xs border border-line bg-paper-2 px-3 py-2 text-xs text-ink-2">
             <strong>Exempel:</strong>{' '}
             {isIncompatible
               ? `Om en plocklista innehåller både ${source.name} och ${required.name} varnar granskningen.`
@@ -413,7 +413,7 @@ function CreateRuleDrawer({
         </Field>
 
         {serverError && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Regeln sparades inte: {serverError}
           </p>
         )}

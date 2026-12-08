@@ -10,10 +10,10 @@ import {
 import { ECONOMY_TERMS } from '../components/economy/economyTerms'
 import { explainError } from '../components/integrations/integrationTerms'
 import { retryWithFeedback } from '../components/integrations/retryLog'
-import { HelpTip } from '../components/common/HelpTip'
-import { buttonClass, selectFilterClass } from '../components/common/formStyles'
+import { HelpTip } from '../components/ui/HelpTip'
+import { buttonClass, selectFilterClass } from '../components/ui/controls'
 import { EmptyState, ErrorBanner, PageSkeleton } from '../components/ui/StateBlocks'
-import { useToast } from '../components/ui/ToastProvider'
+import { useToast } from '../components/ui/useToast'
 import { api } from '../lib/api'
 import {
   formatCreditSek,
@@ -45,7 +45,7 @@ function Kpi({
   help,
   value,
   note,
-  valueClass = 'text-[#111827]',
+  valueClass = 'text-ink',
 }: {
   title: string
   help: string
@@ -55,14 +55,14 @@ function Kpi({
 }) {
   return (
     <div className="min-w-0 bg-white px-4 py-4 sm:px-5">
-      <p className="flex items-center gap-0.5 text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+      <p className="flex items-center gap-0.5 text-xs font-semibold text-ink-3">
         {title}
         <HelpTip label={title}>{help}</HelpTip>
       </p>
       <p className={`mt-1.5 text-[20px] leading-tight font-bold whitespace-nowrap tabular-nums sm:text-[22px] ${valueClass}`}>
         {value}
       </p>
-      <p className="mt-1 text-xs text-[#4B5563] tabular-nums">{note}</p>
+      <p className="mt-1 text-xs text-ink-3 tabular-nums">{note}</p>
     </div>
   )
 }
@@ -176,9 +176,9 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
     <div className="space-y-5">
       {error && <ErrorBanner title="Ekonomin kunde inte uppdateras" message={error} onRetry={reload} />}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3.5">
         <div className="w-full min-w-0 sm:w-auto">
-          <label htmlFor="econ-project" className="block text-[11px] font-medium text-[#4B5563]">
+          <label htmlFor="econ-project" className="block text-xs font-medium text-ink-3">
             Projekt
           </label>
           <select
@@ -223,8 +223,8 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
         </div>
       </div>
 
-      <section aria-label="Ekonomin i siffror" className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-        <div className="grid grid-cols-1 gap-px bg-[#E5E7E5] sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Ekonomin i siffror" className="border border-ink bg-white">
+        <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
           <Kpi
             title="Materialbudget"
             help={ECONOMY_TERMS.budget}
@@ -238,7 +238,7 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
             note={
               <>
                 Brutto {formatSek(totals.totalSpentSek)} · returer{' '}
-                <span className={totals.totalReturnedSek > 0 ? 'font-medium text-[#134E4A]' : undefined}>
+                <span className={totals.totalReturnedSek > 0 ? 'font-medium text-ink' : undefined}>
                   {formatCreditSek(totals.totalReturnedSek)}
                 </span>
               </>
@@ -249,17 +249,17 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
             help={ECONOMY_TERMS.reserved}
             value={formatSek(totals.totalReservedSek)}
             note="Godkänt men inte skickat än"
-            valueClass="text-[#92400E]"
+            valueClass="text-warn-strong"
           />
           <Kpi
             title="Kvar av budget"
             help={ECONOMY_TERMS.remaining}
             value={formatSek(totals.remainingBudgetSek)}
             note={totalOver ? 'Över budget!' : 'Budget − netto − reserverat'}
-            valueClass={totalOver ? 'text-[#B91C1C]' : 'text-[#134E4A]'}
+            valueClass={totalOver ? 'text-danger' : 'text-ink'}
           />
         </div>
-        <div className="space-y-1.5 border-t border-[#E5E7E5] px-4 py-3 sm:px-5">
+        <div className="space-y-1.5 border-t border-line-soft px-4 py-3 sm:px-5">
           <BudgetBar
             budget={totals.totalBudgetSek}
             net={totals.netCostSek}
@@ -268,9 +268,9 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <BudgetLegend />
-            <p className="text-[11px] text-[#4B5563] tabular-nums">
+            <p className="text-xs text-ink-3 tabular-nums">
               Så räknar vi: {formatSek(totals.totalBudgetSek)} − {formatSek(totals.netCostSek)} −{' '}
-              {formatSek(totals.totalReservedSek)} = <strong className="font-semibold text-[#111827]">{formatSek(totals.remainingBudgetSek)}</strong>
+              {formatSek(totals.totalReservedSek)} = <strong className="font-semibold text-ink">{formatSek(totals.remainingBudgetSek)}</strong>
             </p>
           </div>
         </div>
@@ -287,10 +287,10 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <section
           aria-labelledby="econ-projects"
-          className="min-w-0 overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white xl:col-span-8"
+          className="min-w-0 overflow-hidden rounded-xs border border-line bg-white xl:col-span-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9DDD9] px-4 py-3">
-            <h2 id="econ-projects" className="text-[13px] font-semibold text-[#111827]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <h2 id="econ-projects" className="text-[13px] font-semibold text-ink">
               Projekt ({econProjects.length})
             </h2>
             <BudgetLegend />
@@ -298,7 +298,7 @@ export function EconomyView({ refreshSignal, onDataMutated }: EconomyViewProps) 
           {econProjects.length === 0 ? (
             <EmptyState title="Inga projekt" description="Det finns inga projekt för det här urvalet." />
           ) : (
-            <div className="divide-y divide-[#E8EBE8]">
+            <div className="divide-y divide-line-soft">
               {econProjects.map((p) => (
                 <ProjectEconomyCard
                   key={p.projectId}

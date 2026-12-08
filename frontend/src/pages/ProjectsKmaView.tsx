@@ -17,7 +17,7 @@ import {
   useState,
   type FormEvent,
 } from 'react'
-import { InfoTip } from '../components/ui/InfoTip'
+import { HelpTip } from '../components/ui/HelpTip'
 import { Modal } from '../components/ui/Modal'
 import {
   EmptyState,
@@ -33,7 +33,7 @@ import {
   ProjectStatusBadge,
   TransportStatusBadge,
 } from '../components/ui/StatusBadge'
-import { useToast } from '../components/ui/ToastProvider'
+import { useToast } from '../components/ui/useToast'
 import { api } from '../lib/api'
 import {
   ENVIRONMENT_TYPE_LABELS,
@@ -513,11 +513,11 @@ export function ProjectsKmaView({
                   <div className="mt-4 border-l-[3px] border-ink bg-paper-2 py-2 pr-3 pl-3 text-xs leading-relaxed text-ink-2">
                     <span className="inline-flex items-center gap-1 font-semibold text-ink">
                       Projektets KMA- och miljökrav
-                      <InfoTip label="Hur används kraven?" align="right">
+                      <HelpTip label="Hur används kraven?">
                         Kraven används automatiskt när plocklistor till
                         projektet kontrolleras, t.ex. för att upptäcka material
                         med fel miljöklass eller saknat säkerhetsdatablad.
-                      </InfoTip>
+                      </HelpTip>
                     </span>
                     <p className="mt-0.5">{visibleDetail.kmaRequirements}</p>
                   </div>
@@ -536,7 +536,7 @@ export function ProjectsKmaView({
                   <div className="px-4 py-3 tabular-nums">
                     <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Förbrukat (netto)
-                      <InfoTip label="Vad betyder netto?">{GLOSSARY.netto}</InfoTip>
+                      <HelpTip label="Vad betyder netto?">{GLOSSARY.netto}</HelpTip>
                     </dt>
                     <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                       {formatSek(visibleDetail.netCostSek)}
@@ -545,9 +545,9 @@ export function ProjectsKmaView({
                   <div className="px-4 py-3 tabular-nums">
                     <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Reserverat
-                      <InfoTip label="Vad betyder reserverat?">
+                      <HelpTip label="Vad betyder reserverat?">
                         {GLOSSARY.reserverat}
-                      </InfoTip>
+                      </HelpTip>
                     </dt>
                     <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                       {formatSek(visibleDetail.reservedCostSek)}
@@ -556,9 +556,9 @@ export function ProjectsKmaView({
                   <div className="px-4 py-3 tabular-nums">
                     <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Kvar av budget
-                      <InfoTip label="Hur räknas kvar av budget?" align="left">
+                      <HelpTip label="Hur räknas kvar av budget?">
                         {GLOSSARY.kvar}
-                      </InfoTip>
+                      </HelpTip>
                     </dt>
                     <dd
                       className={`mt-0.5 text-sm font-semibold whitespace-nowrap ${
@@ -584,9 +584,9 @@ export function ProjectsKmaView({
                   <div>
                     <h3 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
                       KMA-kontrollpunkter
-                      <InfoTip label="Vad är KMA?" align="right">
+                      <HelpTip label="Vad är KMA?">
                         {GLOSSARY.kma}
-                      </InfoTip>
+                      </HelpTip>
                     </h3>
                     <p className="text-xs text-ink-3">
                       {visibleDetail.kmaApprovedCount} av {visibleDetail.kmaTotalCount}{' '}
@@ -860,13 +860,13 @@ export function ProjectsKmaView({
                     </h3>
                     <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-xs text-ink-3">
                       Säkerhetsdatablad
-                      <InfoTip label="Vad är ett säkerhetsdatablad (SDB)?">
+                      <HelpTip label="Vad är ett säkerhetsdatablad (SDB)?">
                         {GLOSSARY.sdb}
-                      </InfoTip>
+                      </HelpTip>
                       och skyddsutrustning
-                      <InfoTip label="Vad är skyddsutrustning (PPE)?">
+                      <HelpTip label="Vad är skyddsutrustning (PPE)?">
                         {GLOSSARY.ppe}
-                      </InfoTip>
+                      </HelpTip>
                       som krävs på arbetsplatsen
                     </p>
                   </div>

@@ -4,9 +4,9 @@ import { api } from '../../lib/api'
 import { formatWeight, getErrorMessage } from '../../lib/format'
 import type { TransportOrderDto } from '../../types/api'
 import { Modal } from '../ui/Modal'
-import { useToast } from '../ui/ToastProvider'
-import { Field } from '../common/Field'
-import { buttonClass, describedBy, inputClass } from '../common/formStyles'
+import { useToast } from '../ui/useToast'
+import { Field } from '../ui/Field'
+import { buttonClass, describedBy, inputClass } from '../ui/controls'
 
 interface DeliveryReceiptModalProps {
   transport: TransportOrderDto
@@ -79,8 +79,8 @@ export function DeliveryReceiptModal({
       }
     >
       <form id="sign-delivery-form" noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2.5 text-xs text-[#374151]">
-          <p className="font-medium text-[#111827]">
+        <div className="rounded-xs border border-line bg-paper-2 px-3 py-2.5 text-xs text-ink-2">
+          <p className="font-medium text-ink">
             {transport.picklistTitle} · {formatWeight(transport.totalWeightKg)}
           </p>
           <p className="mt-1 leading-relaxed">
@@ -127,26 +127,26 @@ export function DeliveryReceiptModal({
         </Field>
 
         <div>
-          <label className="flex items-start gap-2 text-xs text-[#111827]">
+          <label className="flex items-start gap-2 text-xs text-ink">
             <input
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
               aria-invalid={Boolean(confirmError)}
               aria-describedby={confirmError ? 'sign-confirm-error' : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#134E4A]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
             />
             <span>Godset är mottaget och kontrollerat mot följesedeln.</span>
           </label>
           {confirmError && (
-            <p id="sign-confirm-error" role="alert" className="mt-1 text-[11.5px] font-medium text-[#B91C1C]">
+            <p id="sign-confirm-error" role="alert" className="mt-1 text-xs font-medium text-danger">
               {confirmError}
             </p>
           )}
         </div>
 
         {serverError && (
-          <p role="alert" className="rounded-[5px] border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#991B1B]">
+          <p role="alert" className="rounded-xs border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-strong">
             Leveransen kvitterades inte: {serverError}
           </p>
         )}

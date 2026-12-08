@@ -1,85 +1,67 @@
-import { AlertTriangle, Info } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Modal } from './Modal'
+import { btnDanger, btnPrimary, btnSecondary } from './controls'
 
 interface ConfirmDialogProps {
   open: boolean
   title: string
-  /** What will happen, in plain words. */
-  description: ReactNode
+  subtitle?: string
+  children: ReactNode
   confirmLabel: string
   cancelLabel?: string
-  /** "danger" for destructive / irreversible actions (red confirm button). */
-  tone?: 'default' | 'danger'
+  tone?: 'primary' | 'danger'
   busy?: boolean
+  confirmDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
-/**
- * A small, consistent "are you sure?" dialog. Use it before irreversible actions
- * (deleting, dispatching stock, signing a delivery) so nothing happens by accident.
- */
+/** Confirmation for irreversible or discouraged steps (dispatch, delivery, delete, receipt …). */
 export function ConfirmDialog({
   open,
   title,
-  description,
+  subtitle,
+  children,
   confirmLabel,
   cancelLabel = 'Avbryt',
-  tone = 'default',
+  tone = 'primary',
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const danger = tone === 'danger'
   return (
     <Modal
       open={open}
       onClose={busy ? () => undefined : onCancel}
       title={title}
-      size="sm"
+      subtitle={subtitle}
+      size="md"
       footer={
-        <>
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
           <button
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="inline-flex h-9 items-center rounded-xs border border-line-strong bg-white px-3.5 text-xs font-medium text-ink-2 hover:bg-paper-3 disabled:opacity-50"
+            className={btnSecondary}
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
-            data-autofocus
-            className={`inline-flex h-9 items-center rounded-xs px-3.5 text-xs font-semibold text-white disabled:opacity-60 ${
-              danger
-                ? 'bg-danger hover:bg-danger-strong'
-                : 'bg-brand hover:bg-brand-hover'
-            }`}
+            disabled={busy || confirmDisabled}
+            className={tone === 'danger' ? btnDanger : btnPrimary}
           >
-            {busy ? 'Arbetar…' : confirmLabel}
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {confirmLabel}
           </button>
-        </>
+        </div>
       }
     >
-      <div className="flex items-start gap-3">
-        <span
-          className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-            danger ? 'bg-danger-tint text-danger' : 'bg-ok-soft text-ok'
-          }`}
-          aria-hidden="true"
-        >
-          {danger ? (
-            <AlertTriangle className="h-4 w-4" />
-          ) : (
-            <Info className="h-4 w-4" />
-          )}
-        </span>
-        <div className="text-[13px] leading-relaxed text-ink-2">
-          {description}
-        </div>
+      <div className="space-y-3 text-xs leading-relaxed text-ink-2">
+        {children}
       </div>
     </Modal>
   )

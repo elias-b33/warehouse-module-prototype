@@ -9,14 +9,14 @@ import {
   LOADABLE_PICKLIST_STATUSES,
   type TransportAction,
 } from '../components/transports/transportFlow'
-import { ConfirmDialog } from '../components/common/ConfirmDialog'
-import { buttonClass, selectFilterClass } from '../components/common/formStyles'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { buttonClass, selectFilterClass } from '../components/ui/controls'
 import {
   EmptyState,
   ErrorBanner,
   PageSkeleton,
 } from '../components/ui/StateBlocks'
-import { useToast } from '../components/ui/ToastProvider'
+import { useToast } from '../components/ui/useToast'
 import { api } from '../lib/api'
 import { getErrorMessage } from '../lib/format'
 import { useAsyncData } from '../lib/useAsyncData'
@@ -236,8 +236,8 @@ export function TransportsView({
         <ErrorBanner title="Transporterna kunde inte uppdateras" message={error} onRetry={reload} />
       )}
 
-      <section aria-label="Transporter i siffror" className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-        <div className="grid grid-cols-2 gap-px bg-[#E5E7E5] lg:grid-cols-4">
+      <section aria-label="Transporter i siffror" className="border border-ink bg-white">
+        <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
           {(
             [
               { key: 'Planerad', title: 'Att lasta', note: waitingForPacking > 0 ? `${waitingForPacking} väntar på packning` : 'Planerade, inte lastade' },
@@ -251,13 +251,13 @@ export function TransportsView({
               type="button"
               aria-pressed={statusFilter === tile.key}
               onClick={() => setStatusFilter(statusFilter === tile.key ? 'active' : tile.key)}
-              className={`min-w-0 px-4 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#134E4A]/40 focus-visible:outline-none focus-visible:ring-inset sm:px-5 ${
-                statusFilter === tile.key ? 'bg-[#134E4A]/[0.06]' : 'bg-white hover:bg-[#F7F8F7]'
+              className={`min-w-0 px-4 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none focus-visible:ring-inset sm:px-5 ${
+                statusFilter === tile.key ? 'bg-marker-soft' : 'bg-white hover:bg-paper-2'
               }`}
             >
-              <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">{tile.title}</p>
-              <p className="mt-1.5 text-[22px] leading-tight font-bold text-[#111827] tabular-nums">{counts[tile.key]}</p>
-              <p className={`mt-1 text-xs ${tile.key === 'Planerad' && waitingForPacking > 0 ? 'font-medium text-[#92400E]' : 'text-[#4B5563]'}`}>
+              <p className="text-xs font-semibold text-ink-3">{tile.title}</p>
+              <p className="mt-1.5 text-[22px] leading-tight font-bold text-ink tabular-nums">{counts[tile.key]}</p>
+              <p className={`mt-1 text-xs ${tile.key === 'Planerad' && waitingForPacking > 0 ? 'font-medium text-warn-strong' : 'text-ink-3'}`}>
                 {tile.note}
               </p>
             </button>
@@ -265,10 +265,10 @@ export function TransportsView({
         </div>
       </section>
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3.5">
         <div className="flex min-w-0 flex-wrap items-end gap-2.5">
           <div className="w-[calc(50%-5px)] min-w-0 sm:w-auto">
-            <label htmlFor="tr-status" className="block text-[11px] font-medium text-[#4B5563]">Visa</label>
+            <label htmlFor="tr-status" className="block text-xs font-medium text-ink-3">Visa</label>
             <select
               id="tr-status"
               value={statusFilter}
@@ -283,7 +283,7 @@ export function TransportsView({
             </select>
           </div>
           <div className="w-[calc(50%-5px)] min-w-0 sm:w-auto">
-            <label htmlFor="tr-project" className="block text-[11px] font-medium text-[#4B5563]">Projekt</label>
+            <label htmlFor="tr-project" className="block text-xs font-medium text-ink-3">Projekt</label>
             <select
               id="tr-project"
               value={projectFilter}
@@ -321,7 +321,7 @@ export function TransportsView({
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
             Boka transport
           </button>
-          <p className="text-[11.5px] text-[#4B5563] sm:text-right">
+          <p className="text-xs text-ink-3 sm:text-right">
             {bookableCount === 0
               ? 'Ingen godkänd plocklista väntar på transport'
               : `${bookableCount} godkänd${bookableCount === 1 ? '' : 'a'} plocklist${bookableCount === 1 ? 'a' : 'or'} utan transport`}
@@ -395,11 +395,11 @@ export function TransportsView({
       >
         {pendingStep && (
           <>
-            <p className="font-medium text-[#111827]">
+            <p className="font-medium text-ink">
               {pendingStep.transport.transportNumber} · {pendingStep.transport.picklistTitle}
             </p>
             <p>{pendingStep.action.confirm}</p>
-            <p className="text-[#4B5563]">Steget kan inte backas.</p>
+            <p className="text-ink-3">Steget kan inte backas.</p>
           </>
         )}
       </ConfirmDialog>
