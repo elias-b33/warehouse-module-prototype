@@ -78,7 +78,7 @@ const KMA_CATEGORIES: KmaCategory[] = ['Kvalitet', 'Miljö', 'Arbetsmiljö']
 const SEARCH_DEBOUNCE_MS = 250
 
 const inputClass =
-  'mt-1 h-9 w-full rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-[13px] text-[#111827] focus:border-[#134E4A] focus:outline-none'
+  'mt-1 h-9 w-full rounded-xs border border-line-strong bg-white px-3 text-[13px] text-ink focus:border-ink focus:outline-none'
 
 export function ProjectsKmaView({
   initialProjectId,
@@ -313,22 +313,22 @@ export function ProjectsKmaView({
       )}
 
       {/* Filter bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
           <div className="relative max-w-md min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-4" />
             <input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Sök projekt, beställare eller adress…"
               aria-label="Sök projekt"
-              className="h-9 w-full rounded-[5px] border border-[#CFD5D2] bg-white pr-8 pl-8 text-[13px] text-[#111827] placeholder:text-[#6B7280] focus:border-[#134E4A] focus:outline-none"
+              className="h-9 w-full rounded-xs border border-line-strong bg-white pr-8 pl-8 text-[13px] text-ink placeholder:text-ink-4 focus:border-ink focus:outline-none"
             />
             {loadingList && hasLoadedList && (
               <Loader2
                 aria-label="Söker…"
-                className="absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-[#6B7280]"
+                className="absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-ink-4"
               />
             )}
           </div>
@@ -338,7 +338,7 @@ export function ProjectsKmaView({
               setStatusFilter(e.target.value as ProjectStatus | '')
             }
             aria-label="Filtrera på projektstatus"
-            className="h-9 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-[13px] font-medium text-[#374151] focus:border-[#134E4A] focus:outline-none"
+            className="h-9 rounded-xs border border-line-strong bg-white px-2.5 text-[13px] font-medium text-ink-2 focus:border-ink focus:outline-none"
           >
             <option value="">Alla projektstatusar</option>
             <option value="Aktiv">Aktiva</option>
@@ -352,9 +352,9 @@ export function ProjectsKmaView({
           type="button"
           disabled={!visibleDetail}
           onClick={() => visibleDetail && orderForProject(visibleDetail.id)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2] disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xs border border-line-strong bg-white px-3 text-xs font-medium whitespace-nowrap text-ink hover:bg-paper-3 disabled:opacity-50"
         >
-          <Plus className="h-3.5 w-3.5 text-[#134E4A]" />
+          <Plus className="h-3.5 w-3.5 text-ink" />
           {visibleDetail
             ? `Beställ material till ${visibleDetail.code}`
             : 'Beställ material'}
@@ -384,7 +384,7 @@ export function ProjectsKmaView({
                       setSearchInput('')
                       setStatusFilter('')
                     }}
-                    className="inline-flex h-8 items-center rounded-[5px] border border-[#CFD5D2] bg-white px-3 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
+                    className="inline-flex h-8 items-center rounded-xs border border-line-strong bg-white px-3 text-xs font-medium text-ink-2 hover:bg-paper-3"
                   >
                     Rensa sökning och filter
                   </button>
@@ -392,7 +392,7 @@ export function ProjectsKmaView({
               }
             />
           ) : (
-            <ul className="divide-y divide-[#E8EBE8] overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+            <ul className="divide-y divide-line-soft overflow-hidden rounded-xs border border-line bg-white">
               {projects.map((p) => {
                 const isSelected = p.id === selectedId
                 const usedPct =
@@ -411,24 +411,24 @@ export function ProjectsKmaView({
                       aria-current={isSelected ? 'true' : undefined}
                       className={`block w-full border-l-[3px] px-4 py-3.5 text-left transition-colors ${
                         isSelected
-                          ? 'border-l-[#134E4A] bg-[#134E4A]/[0.06]'
-                          : 'border-l-transparent bg-white hover:bg-[#F7F8F7]'
+                          ? 'border-l-ink bg-brand/[0.06]'
+                          : 'border-l-transparent bg-white hover:bg-paper-2'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <CodeBadge>{p.code}</CodeBadge>
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#6B7280]">KMA</span>
+                          <span className="text-xs text-ink-4">KMA</span>
                           <KmaStatusBadge status={p.kmaStatus} />
                         </span>
                       </div>
-                      <h3 className="mt-1.5 text-[13px] font-semibold text-[#111827]">
+                      <h3 className="mt-1.5 text-[13px] font-semibold text-ink">
                         {p.name}
                       </h3>
-                      <p className="mt-0.5 text-xs leading-snug text-[#4B5563]">
+                      <p className="mt-0.5 text-xs leading-snug text-ink-3">
                         {p.customer} · {ENVIRONMENT_TYPE_LABELS[p.environmentType]}
                       </p>
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-[#4B5563] tabular-nums">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-3 tabular-nums">
                         <span className="whitespace-nowrap">
                           {p.kmaApprovedCount} av {p.kmaTotalCount} KMA klara
                         </span>
@@ -462,7 +462,7 @@ export function ProjectsKmaView({
           )}
           {!visibleDetail ? (
             detailError ? null : (
-            <div className="rounded-[6px] border border-[#D9DDD9] bg-white p-10 text-center text-[13px] text-[#4B5563]">
+            <div className="rounded-xs border border-line bg-white p-10 text-center text-[13px] text-ink-3">
               {selectedId !== null ? (
                 <span className="inline-flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -476,42 +476,42 @@ export function ProjectsKmaView({
           ) : (
             <>
               {/* Overview */}
-              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
+              <section className="overflow-hidden rounded-xs border border-line bg-white">
                 <div className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <CodeBadge>{visibleDetail.code}</CodeBadge>
-                        <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[#4B5563]">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
                           Projekt
                           <ProjectStatusBadge status={visibleDetail.status} />
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[#4B5563]">
+                        <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
                           KMA
                           <KmaStatusBadge status={visibleDetail.kmaStatus} />
                         </span>
-                        <span className="text-[11.5px] text-[#4B5563]">
+                        <span className="text-xs text-ink-3">
                           Miljö: {ENVIRONMENT_TYPE_LABELS[visibleDetail.environmentType]}
                         </span>
                       </div>
-                      <h2 className="mt-2 text-lg font-semibold text-[#111827]">
+                      <h2 className="mt-2 text-lg font-semibold text-ink">
                         {visibleDetail.name}
                       </h2>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4B5563]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
                         <span className="inline-flex items-center gap-1">
-                          <Building2 className="h-3.5 w-3.5 text-[#6B7280]" />
+                          <Building2 className="h-3.5 w-3.5 text-ink-4" />
                           {visibleDetail.customer}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 text-[#6B7280]" />
+                          <MapPin className="h-3.5 w-3.5 text-ink-4" />
                           {visibleDetail.siteAddress}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-4 border-l-[3px] border-[#134E4A] bg-[#F7F8F7] py-2 pr-3 pl-3 text-xs leading-relaxed text-[#374151]">
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#111827]">
+                  <div className="mt-4 border-l-[3px] border-ink bg-paper-2 py-2 pr-3 pl-3 text-xs leading-relaxed text-ink-2">
+                    <span className="inline-flex items-center gap-1 font-semibold text-ink">
                       Projektets KMA- och miljökrav
                       <InfoTip label="Hur används kraven?" align="right">
                         Kraven används automatiskt när plocklistor till
@@ -524,37 +524,37 @@ export function ProjectsKmaView({
                 </div>
 
                 {/* Economy strip */}
-                <dl className="grid grid-cols-2 gap-px border-t border-[#D9DDD9] bg-[#E5E8E5] sm:grid-cols-4 [&>div]:bg-[#F7F8F7]">
+                <dl className="grid grid-cols-2 gap-px border-t border-line bg-paper-3 sm:grid-cols-4 [&>div]:bg-paper-2">
                   <div className="px-4 py-3 tabular-nums">
-                    <dt className="text-[11.5px] font-medium text-[#4B5563]">
+                    <dt className="text-xs font-medium text-ink-3">
                       Materialbudget
                     </dt>
-                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                       {formatSek(visibleDetail.budgetSek)}
                     </dd>
                   </div>
                   <div className="px-4 py-3 tabular-nums">
-                    <dt className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4B5563]">
+                    <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Förbrukat (netto)
                       <InfoTip label="Vad betyder netto?">{GLOSSARY.netto}</InfoTip>
                     </dt>
-                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                       {formatSek(visibleDetail.netCostSek)}
                     </dd>
                   </div>
                   <div className="px-4 py-3 tabular-nums">
-                    <dt className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4B5563]">
+                    <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Reserverat
                       <InfoTip label="Vad betyder reserverat?">
                         {GLOSSARY.reserverat}
                       </InfoTip>
                     </dt>
-                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-[#111827]">
+                    <dd className="mt-0.5 text-sm font-semibold whitespace-nowrap text-ink">
                       {formatSek(visibleDetail.reservedCostSek)}
                     </dd>
                   </div>
                   <div className="px-4 py-3 tabular-nums">
-                    <dt className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4B5563]">
+                    <dt className="inline-flex items-center gap-1 text-xs font-medium text-ink-3">
                       Kvar av budget
                       <InfoTip label="Hur räknas kvar av budget?" align="left">
                         {GLOSSARY.kvar}
@@ -563,13 +563,13 @@ export function ProjectsKmaView({
                     <dd
                       className={`mt-0.5 text-sm font-semibold whitespace-nowrap ${
                         visibleDetail.remainingBudgetSek < 0
-                          ? 'text-[#B91C1C]'
-                          : 'text-[#134E4A]'
+                          ? 'text-danger'
+                          : 'text-ink'
                       }`}
                     >
                       {formatSek(visibleDetail.remainingBudgetSek)}
                       {visibleDetail.remainingBudgetSek < 0 && (
-                        <span className="ml-1 text-[11px] font-medium">
+                        <span className="ml-1 text-xs font-medium">
                           (över budget)
                         </span>
                       )}
@@ -579,20 +579,20 @@ export function ProjectsKmaView({
               </section>
 
               {/* KMA checklist */}
-              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D9DDD9] px-4 py-3">
+              <section className="overflow-hidden rounded-xs border border-line bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
                   <div>
-                    <h3 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#111827]">
+                    <h3 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
                       KMA-kontrollpunkter
                       <InfoTip label="Vad är KMA?" align="right">
                         {GLOSSARY.kma}
                       </InfoTip>
                     </h3>
-                    <p className="text-xs text-[#4B5563]">
+                    <p className="text-xs text-ink-3">
                       {visibleDetail.kmaApprovedCount} av {visibleDetail.kmaTotalCount}{' '}
                       godkända
                       {visibleDetail.kmaActionRequiredCount > 0 && (
-                        <span className="font-medium text-[#B91C1C]">
+                        <span className="font-medium text-danger">
                           {' '}
                           · {visibleDetail.kmaActionRequiredCount} kräver åtgärd
                         </span>
@@ -603,7 +603,7 @@ export function ProjectsKmaView({
                     <div
                       role="group"
                       aria-label="Visa kategori"
-                      className="inline-flex rounded-[5px] border border-[#CFD5D2] bg-[#F7F8F7] p-0.5"
+                      className="inline-flex rounded-xs border border-line-strong bg-paper-2 p-0.5"
                     >
                       {(['', ...KMA_CATEGORIES] as const).map((cat) => (
                         <button
@@ -611,10 +611,10 @@ export function ProjectsKmaView({
                           type="button"
                           aria-pressed={kmaCategoryFilter === cat}
                           onClick={() => setKmaCategoryFilter(cat)}
-                          className={`rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                          className={`rounded-xs px-2.5 py-1 text-xs font-medium transition-colors ${
                             kmaCategoryFilter === cat
-                              ? 'bg-[#134E4A] text-white'
-                              : 'text-[#374151] hover:text-[#111827]'
+                              ? 'bg-brand text-white'
+                              : 'text-ink-2 hover:text-ink'
                           }`}
                         >
                           {cat || 'Alla'}{' '}
@@ -627,7 +627,7 @@ export function ProjectsKmaView({
                     <button
                       type="button"
                       onClick={openAddCheck}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#0F3F3C]"
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xs bg-brand px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-brand-hover"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Lägg till kontroll
@@ -635,9 +635,9 @@ export function ProjectsKmaView({
                   </div>
                 </div>
 
-                <ul className="divide-y divide-[#E8EBE8]">
+                <ul className="divide-y divide-line-soft">
                   {filteredChecks.length === 0 ? (
-                    <li className="px-4 py-8 text-center text-xs text-[#4B5563]">
+                    <li className="px-4 py-8 text-center text-xs text-ink-3">
                       {kmaCategoryFilter
                         ? `Inga kontrollpunkter inom ${kmaCategoryFilter.toLowerCase()} ännu.`
                         : 'Inga kontrollpunkter ännu. Lägg till den första med knappen ovan.'}
@@ -649,24 +649,24 @@ export function ProjectsKmaView({
                         <li
                           key={check.id}
                           className={`flex flex-col gap-3 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between ${
-                            check.status === 'ÅtgärdKrävs' ? 'bg-[#FEF2F2]/60' : ''
+                            check.status === 'ÅtgärdKrävs' ? 'bg-danger-soft/60' : ''
                           }`}
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <KmaCategoryBadge category={check.category} />
-                              <span className="text-[13px] font-medium text-[#111827]">
+                              <span className="text-[13px] font-medium text-ink">
                                 {check.title}
                               </span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#4B5563]">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
                               <span>Ansvarig: {check.responsible}</span>
                               <span className="tabular-nums">
                                 Ändrad {formatShortDateTime(check.updatedAt)}
                               </span>
                               {check.linkedSafetyDoc && (
-                                <span className="inline-flex items-center gap-1 text-[#374151]">
-                                  <FileText className="h-3 w-3 text-[#6B7280]" />
+                                <span className="inline-flex items-center gap-1 text-ink-2">
+                                  <FileText className="h-3 w-3 text-ink-4" />
                                   <span className="font-mono">{check.linkedSafetyDoc}</span>
                                 </span>
                               )}
@@ -674,13 +674,13 @@ export function ProjectsKmaView({
                           </div>
 
                           <div className="flex shrink-0 items-center gap-2">
-                            <span className="text-[11px] text-[#6B7280] lg:sr-only">
+                            <span className="text-xs text-ink-4 lg:sr-only">
                               Status:
                             </span>
                             <div
                               role="group"
                               aria-label={`Status för ${check.title}`}
-                              className="inline-flex items-center rounded-[5px] border border-[#CFD5D2] bg-[#F7F8F7] p-0.5"
+                              className="inline-flex items-center rounded-xs border border-line-strong bg-paper-2 p-0.5"
                             >
                               {KMA_CHECK_STATUS_OPTIONS.map((st) => {
                                 const active = check.status === st
@@ -693,14 +693,14 @@ export function ProjectsKmaView({
                                     onClick={() =>
                                       void handleChangeCheckStatus(check, st)
                                     }
-                                    className={`min-h-8 rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap transition-colors disabled:cursor-wait ${
+                                    className={`min-h-8 rounded-xs px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors disabled:cursor-wait ${
                                       active
                                         ? st === 'ÅtgärdKrävs'
-                                          ? 'bg-[#B91C1C] font-semibold text-white'
+                                          ? 'bg-danger font-semibold text-white'
                                           : st === 'Godkänd'
-                                            ? 'bg-[#134E4A] font-semibold text-white'
-                                            : 'bg-[#FEF3C7] font-semibold text-[#92400E] ring-1 ring-[#F2D49B]'
-                                        : 'text-[#374151] hover:bg-white hover:text-[#111827]'
+                                            ? 'bg-brand font-semibold text-white'
+                                            : 'bg-warn-soft font-semibold text-warn-strong ring-1 ring-warn-line'
+                                        : 'text-ink-2 hover:bg-white hover:text-ink'
                                     }`}
                                   >
                                     {KMA_STATUS_LABELS[st]}
@@ -711,7 +711,7 @@ export function ProjectsKmaView({
                             {busy && (
                               <Loader2
                                 aria-label="Sparar…"
-                                className="h-3.5 w-3.5 animate-spin text-[#6B7280]"
+                                className="h-3.5 w-3.5 animate-spin text-ink-4"
                               />
                             )}
                           </div>
@@ -723,15 +723,15 @@ export function ProjectsKmaView({
               </section>
 
               {/* Picklists */}
-              <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                <div className="flex items-center justify-between border-b border-[#D9DDD9] px-4 py-3">
-                  <h3 className="text-[13px] font-semibold text-[#111827]">
+              <section className="overflow-hidden rounded-xs border border-line bg-white">
+                <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                  <h3 className="text-[13px] font-semibold text-ink">
                     Projektets plocklistor ({visibleDetail.picklists.length})
                   </h3>
                   <button
                     type="button"
                     onClick={() => orderForProject(visibleDetail.id)}
-                    className="inline-flex h-8 items-center gap-1 rounded-[5px] px-2 text-xs font-medium text-[#134E4A] hover:bg-[#F3F4F2]"
+                    className="inline-flex h-8 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink hover:bg-paper-3"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Ny plocklista
@@ -739,13 +739,13 @@ export function ProjectsKmaView({
                 </div>
 
                 {visibleDetail.picklists.length === 0 ? (
-                  <p className="px-4 py-6 text-xs text-[#4B5563]">
+                  <p className="px-4 py-6 text-xs text-ink-3">
                     Inget material beställt till projektet ännu.
                   </p>
                 ) : (
                   <div className="relative overflow-x-auto">
                     <table className="w-full min-w-[560px] text-left text-xs">
-                      <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                      <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-3">
                         <tr>
                           <th scope="col" className="px-4 py-2">Plocklista</th>
                           <th scope="col" className="px-4 py-2 whitespace-nowrap">Status</th>
@@ -757,7 +757,7 @@ export function ProjectsKmaView({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E8EBE8]">
+                      <tbody className="divide-y divide-line-soft">
                         {visibleDetail.picklists.map((pl) => {
                           const open = () =>
                             onNavigate({ page: 'picklists', picklistId: pl.id })
@@ -765,7 +765,7 @@ export function ProjectsKmaView({
                             <tr
                               key={pl.id}
                               onClick={open}
-                              className="cursor-pointer transition-colors hover:bg-[#F7F8F7]"
+                              className="cursor-pointer transition-colors hover:bg-paper-2"
                             >
                               <td className="px-4 py-2.5">
                                 <button
@@ -777,7 +777,7 @@ export function ProjectsKmaView({
                                   className="text-left"
                                 >
                                   <CodeBadge>{pl.picklistNumber}</CodeBadge>
-                                  <span className="mt-0.5 block font-medium text-[#111827] hover:underline">
+                                  <span className="mt-0.5 block font-medium text-ink hover:underline">
                                     {pl.title}
                                   </span>
                                 </button>
@@ -787,20 +787,20 @@ export function ProjectsKmaView({
                               </td>
                               <td className="px-4 py-2.5 whitespace-nowrap">
                                 {pl.criticalFindingsCount > 0 ? (
-                                  <span className="font-medium text-[#B91C1C]">
+                                  <span className="font-medium text-danger">
                                     {pluralizeSv(pl.criticalFindingsCount, 'kritisk avvikelse', 'kritiska avvikelser')}
                                   </span>
                                 ) : (
                                   <AiReviewStatusBadge status={pl.aiReviewStatus} />
                                 )}
                               </td>
-                              <td className="px-4 py-2.5 text-right whitespace-nowrap text-[#4B5563] tabular-nums">
+                              <td className="px-4 py-2.5 text-right whitespace-nowrap text-ink-3 tabular-nums">
                                 {formatWeight(pl.totalWeightKg)}
                               </td>
-                              <td className="px-4 py-2.5 text-right font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                              <td className="px-4 py-2.5 text-right font-medium whitespace-nowrap text-ink tabular-nums">
                                 {formatSek(pl.totalCostSek)}
                               </td>
-                              <td className="px-2 py-2.5 text-right text-[#6B7280]">
+                              <td className="px-2 py-2.5 text-right text-ink-4">
                                 <ArrowUpRight aria-hidden="true" className="inline h-3.5 w-3.5" />
                               </td>
                             </tr>
@@ -814,15 +814,15 @@ export function ProjectsKmaView({
 
               {/* Transports + safety */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                  <div className="border-b border-[#D9DDD9] px-4 py-3">
-                    <h3 className="text-[13px] font-semibold text-[#111827]">
+                <section className="overflow-hidden rounded-xs border border-line bg-white">
+                  <div className="border-b border-line px-4 py-3">
+                    <h3 className="text-[13px] font-semibold text-ink">
                       Transporter till projektet ({visibleDetail.transports.length})
                     </h3>
                   </div>
-                  <ul className="divide-y divide-[#E8EBE8]">
+                  <ul className="divide-y divide-line-soft">
                     {visibleDetail.transports.length === 0 ? (
-                      <li className="px-4 py-6 text-xs text-[#4B5563]">
+                      <li className="px-4 py-6 text-xs text-ink-3">
                         Inga transporter bokade ännu. Transport bokas när en
                         plocklista är packad.
                       </li>
@@ -832,18 +832,18 @@ export function ProjectsKmaView({
                           <button
                             type="button"
                             onClick={() => onNavigate({ page: 'transports' })}
-                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F7F8F7]"
+                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-2"
                           >
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <CodeBadge>{tr.transportNumber}</CodeBadge>
                                 <TransportStatusBadge status={tr.status} />
                               </div>
-                              <p className="mt-1 truncate text-xs text-[#4B5563]">
+                              <p className="mt-1 truncate text-xs text-ink-3">
                                 {tr.vehicleName} · {formatDate(tr.plannedDate)}
                               </p>
                             </div>
-                            <span className="shrink-0 text-xs font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                            <span className="shrink-0 text-xs font-medium whitespace-nowrap text-ink tabular-nums">
                               {formatWeight(tr.totalWeightKg)}
                             </span>
                           </button>
@@ -853,12 +853,12 @@ export function ProjectsKmaView({
                   </ul>
                 </section>
 
-                <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-                  <div className="border-b border-[#D9DDD9] px-4 py-3">
-                    <h3 className="text-[13px] font-semibold text-[#111827]">
+                <section className="overflow-hidden rounded-xs border border-line bg-white">
+                  <div className="border-b border-line px-4 py-3">
+                    <h3 className="text-[13px] font-semibold text-ink">
                       Säkerhetskrav för projektets material
                     </h3>
-                    <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-[11.5px] text-[#4B5563]">
+                    <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-xs text-ink-3">
                       Säkerhetsdatablad
                       <InfoTip label="Vad är ett säkerhetsdatablad (SDB)?">
                         {GLOSSARY.sdb}
@@ -870,10 +870,10 @@ export function ProjectsKmaView({
                       som krävs på arbetsplatsen
                     </p>
                   </div>
-                  <ul className="divide-y divide-[#E8EBE8]">
+                  <ul className="divide-y divide-line-soft">
                     {visibleDetail.safetyArticles.length === 0 ? (
-                      <li className="flex items-start gap-2.5 px-4 py-5 text-xs text-[#4B5563]">
-                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#134E4A]" />
+                      <li className="flex items-start gap-2.5 px-4 py-5 text-xs text-ink-3">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
                         Inget av projektets material kräver säkerhetsdatablad
                         eller särskild skyddsutrustning.
                       </li>
@@ -884,20 +884,20 @@ export function ProjectsKmaView({
                           className="px-4 py-3 text-xs"
                         >
                           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                            <span className="font-medium text-[#111827]">
+                            <span className="font-medium text-ink">
                               {art.name}
                             </span>
-                            <span className="text-[11.5px] whitespace-nowrap text-[#4B5563] tabular-nums">
+                            <span className="text-xs whitespace-nowrap text-ink-3 tabular-nums">
                               {formatNumber(art.totalQuantity)} {art.unit}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                          <p className="mt-0.5 text-xs text-ink-4">
                             <span className="font-mono">{art.sku}</span> · på{' '}
                             {art.picklistNumbers.join(', ')}
                           </p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {art.requiresSafetyDataSheet && (
-                              <span className="inline-flex items-center gap-1 rounded-[4px] bg-[#ECEEEB] px-2 py-0.5 text-[11px] font-medium text-[#374151]">
+                              <span className="inline-flex items-center gap-1 rounded-xs bg-paper-3 px-2 py-0.5 text-xs font-medium text-ink-2">
                                 <FileText className="h-3 w-3" />
                                 Säkerhetsdatablad{' '}
                                 <span className="font-mono">
@@ -906,7 +906,7 @@ export function ProjectsKmaView({
                               </span>
                             )}
                             {art.requiresPpe && (
-                              <span className="inline-flex items-center gap-1 rounded-[4px] bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-medium text-[#92400E]">
+                              <span className="inline-flex items-center gap-1 rounded-xs bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn-strong">
                                 <HardHat className="h-3 w-3" />
                                 Skyddsutrustning krävs
                                 {art.recommendedPpeSku && (
@@ -941,7 +941,7 @@ export function ProjectsKmaView({
             <button
               type="button"
               onClick={() => setShowAddCheck(false)}
-              className="inline-flex h-9 items-center rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
+              className="inline-flex h-9 items-center rounded-xs border border-line-strong bg-white px-3.5 text-xs font-medium text-ink-2 hover:bg-paper-3"
             >
               Avbryt
             </button>
@@ -949,7 +949,7 @@ export function ProjectsKmaView({
               type="submit"
               form="add-kma-check-form"
               disabled={submittingCheck || !newTitle.trim()}
-              className="inline-flex h-9 items-center rounded-[5px] bg-[#134E4A] px-3.5 text-xs font-semibold text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+              className="inline-flex h-9 items-center rounded-xs bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
             >
               {submittingCheck ? 'Sparar…' : 'Spara kontrollpunkt'}
             </button>
@@ -962,8 +962,8 @@ export function ProjectsKmaView({
           className="space-y-4"
         >
           <div>
-            <label htmlFor={formIds.title} className="block text-xs font-medium text-[#374151]">
-              Vad ska kontrolleras? <span className="text-[#B91C1C]">*</span>
+            <label htmlFor={formIds.title} className="block text-xs font-medium text-ink-2">
+              Vad ska kontrolleras? <span className="text-danger">*</span>
             </label>
             <input
               id={formIds.title}
@@ -979,7 +979,7 @@ export function ProjectsKmaView({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor={formIds.category} className="block text-xs font-medium text-[#374151]">
+              <label htmlFor={formIds.category} className="block text-xs font-medium text-ink-2">
                 Kategori
               </label>
               <select
@@ -996,7 +996,7 @@ export function ProjectsKmaView({
               </select>
             </div>
             <div>
-              <label htmlFor={formIds.status} className="block text-xs font-medium text-[#374151]">
+              <label htmlFor={formIds.status} className="block text-xs font-medium text-ink-2">
                 Status
               </label>
               <select
@@ -1014,7 +1014,7 @@ export function ProjectsKmaView({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor={formIds.responsible} className="block text-xs font-medium text-[#374151]">
+              <label htmlFor={formIds.responsible} className="block text-xs font-medium text-ink-2">
                 Ansvarig
               </label>
               <input
@@ -1026,8 +1026,8 @@ export function ProjectsKmaView({
               />
             </div>
             <div>
-              <label htmlFor={formIds.doc} className="block text-xs font-medium text-[#374151]">
-                Kopplat dokument <span className="font-normal text-[#6B7280]">(valfritt)</span>
+              <label htmlFor={formIds.doc} className="block text-xs font-medium text-ink-2">
+                Kopplat dokument <span className="font-normal text-ink-4">(valfritt)</span>
               </label>
               <input
                 id={formIds.doc}

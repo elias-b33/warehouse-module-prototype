@@ -117,7 +117,7 @@ export function CommandPalette({
         group: 'Snabbåtgärder',
         label: 'Skapa ny plocklista',
         meta: 'Öppna beställningsformulär',
-        icon: <Plus className="h-3.5 w-3.5 text-[#134E4A]" />,
+        icon: <Plus className="h-3.5 w-3.5 text-ink" />,
         keywords: 'ny skapa plocklista beställ material',
         onSelect: () =>
           run(() =>
@@ -129,7 +129,7 @@ export function CommandPalette({
         group: 'Snabbåtgärder',
         label: 'Visa artiklar under beställningspunkt',
         meta: 'Lager & Artiklar',
-        icon: <AlertTriangle className="h-3.5 w-3.5 text-[#B45309]" />,
+        icon: <AlertTriangle className="h-3.5 w-3.5 text-warn" />,
         keywords: 'lågt saldo brist lager inleverans beställningspunkt',
         onSelect: () =>
           run(() => onNavigate({ page: 'inventory', lowStockOnly: true })),
@@ -139,7 +139,7 @@ export function CommandPalette({
         group: 'Snabbåtgärder',
         label: 'Transporter & Följesedlar',
         meta: 'Boka transport eller kvittera leverans',
-        icon: <Truck className="h-3.5 w-3.5 text-[#4B5563]" />,
+        icon: <Truck className="h-3.5 w-3.5 text-ink-3" />,
         keywords: 'transport följesedel leverans bil',
         onSelect: () => run(() => onNavigate({ page: 'transports' })),
       },
@@ -148,7 +148,7 @@ export function CommandPalette({
         group: 'Snabbåtgärder',
         label: 'Ekonomi, projektbudget & CSV-export',
         meta: 'Fortnox-synk och kostnadsuppföljning',
-        icon: <BarChart3 className="h-3.5 w-3.5 text-[#4B5563]" />,
+        icon: <BarChart3 className="h-3.5 w-3.5 text-ink-3" />,
         keywords: 'ekonomi budget fortnox csv export',
         onSelect: () => run(() => onNavigate({ page: 'economy' })),
       },
@@ -157,7 +157,7 @@ export function CommandPalette({
         group: 'Snabbåtgärder',
         label: 'Integrationer & AI-modell',
         meta: 'Fortnox, KMA-plattform, transport, AI-kontroll',
-        icon: <Plug className="h-3.5 w-3.5 text-[#4B5563]" />,
+        icon: <Plug className="h-3.5 w-3.5 text-ink-3" />,
         keywords: 'integration outbox fortnox kma json retry ai modell mistral ollama',
         onSelect: () => run(() => onNavigate({ page: 'integrations' })),
       },
@@ -169,7 +169,7 @@ export function CommandPalette({
       code: pl.picklistNumber,
       label: pl.title,
       meta: `${pl.projectCode} · ${PICKLIST_STATUS_LABELS[pl.status]}`,
-      icon: <ClipboardList className="h-3.5 w-3.5 text-[#6B7280]" />,
+      icon: <ClipboardList className="h-3.5 w-3.5 text-ink-4" />,
       keywords: `${pl.picklistNumber} ${pl.title} ${pl.projectCode} ${pl.projectName} ${pl.status}`,
       onSelect: () =>
         run(() => onNavigate({ page: 'picklists', picklistId: pl.id })),
@@ -181,7 +181,7 @@ export function CommandPalette({
       code: p.code,
       label: p.name,
       meta: `${p.customer} · ${p.siteAddress}`,
-      icon: <Building2 className="h-3.5 w-3.5 text-[#6B7280]" />,
+      icon: <Building2 className="h-3.5 w-3.5 text-ink-4" />,
       keywords: `${p.code} ${p.name} ${p.customer} ${p.siteAddress} kma`,
       onSelect: () =>
         run(() => onNavigate({ page: 'projects', projectId: p.id })),
@@ -193,7 +193,7 @@ export function CommandPalette({
       code: a.sku,
       label: a.name,
       meta: `Hylla ${a.shelfLocation} · Ledigt: ${formatNumber(a.availableQuantity)} ${a.unit}`,
-      icon: <Package className="h-3.5 w-3.5 text-[#6B7280]" />,
+      icon: <Package className="h-3.5 w-3.5 text-ink-4" />,
       keywords: `${a.sku} ${a.name} ${a.category} ${a.shelfLocation} ${a.dimensionMm ?? ''}`,
       onSelect: () =>
         run(() =>
@@ -208,7 +208,7 @@ export function CommandPalette({
       group: 'Byt roll',
       label: `Växla till ${profile.name}`,
       meta: profile.role,
-      icon: <UserCheck className="h-3.5 w-3.5 text-[#6B7280]" />,
+      icon: <UserCheck className="h-3.5 w-3.5 text-ink-4" />,
       keywords: `byt roll användare ${profile.name} ${profile.role}`,
       onSelect: () => run(() => onChangeOperator(profile)),
     }))
@@ -295,7 +295,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-[#111827]/40 px-4 pt-[11vh]"
+      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-ink/40 px-4 pt-[11vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -306,10 +306,10 @@ export function CommandPalette({
         aria-modal="true"
         aria-label="Sök i ByggKMA"
         onKeyDown={handleKeyDown}
-        className="w-full max-w-xl overflow-hidden rounded-[6px] border border-[#CFD5D2] bg-white shadow-xl"
+        className="w-full max-w-xl overflow-hidden rounded-xs border border-line-strong bg-white shadow-xl"
       >
-        <div className="flex items-center gap-2.5 border-b border-[#D9DDD9] px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-[#6B7280]" />
+        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-ink-4" />
           <input
             ref={inputRef}
             type="text"
@@ -321,13 +321,13 @@ export function CommandPalette({
               setActiveIndex(0)
             }}
             placeholder="Sök projekt, plocklista, artikel, hyllplats…"
-            className="w-full bg-transparent text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none"
+            className="w-full bg-transparent text-sm text-ink placeholder:text-ink-5 focus:outline-none"
           />
           <button
             type="button"
             onClick={close}
             data-dialog-close
-            className="h-8 shrink-0 rounded-[4px] px-2 text-xs text-[#4B5563] hover:bg-[#F3F4F2] hover:text-[#111827]"
+            className="h-8 shrink-0 rounded-xs px-2 text-xs text-ink-3 hover:bg-paper-3 hover:text-ink"
           >
             Stäng
           </button>
@@ -335,17 +335,17 @@ export function CommandPalette({
 
         <div className="max-h-[380px] overflow-y-auto py-2">
           {!loadedOnce && query.trim() !== '' ? (
-            <p className="px-4 py-6 text-center text-xs text-[#6B7280]">
+            <p className="px-4 py-6 text-center text-xs text-ink-4">
               Läser register…
             </p>
           ) : grouped.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-[#6B7280]">
+            <p className="px-4 py-8 text-center text-xs text-ink-4">
               Inga träffar för ”{query}”.
             </p>
           ) : (
             grouped.map((section) => (
               <div key={section.group} className="mb-1.5 last:mb-0">
-                <p className="px-4 py-1 text-[10.5px] font-semibold tracking-wider text-[#6B7280] uppercase">
+                <p className="px-4 py-1 text-xs font-semibold text-ink-4">
                   {section.group}
                 </p>
                 {section.items.map((item) => {
@@ -360,29 +360,29 @@ export function CommandPalette({
                       onClick={item.onSelect}
                       className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-xs transition-colors ${
                         isActive
-                          ? 'bg-[#134E4A]/[0.07] text-[#0F3F3C]'
-                          : 'text-[#374151] hover:bg-[#F7F8F7]'
+                          ? 'bg-marker-soft text-ink'
+                          : 'text-ink-2 hover:bg-paper-2'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="shrink-0">{item.icon}</span>
                         {item.code && (
-                          <span className="shrink-0 font-mono text-[11px] font-medium text-[#4B5563] tabular-nums">
+                          <span className="shrink-0 font-mono text-xs font-medium text-ink-3 tabular-nums">
                             {item.code}
                           </span>
                         )}
-                        <span className="truncate font-medium text-[#111827]">
+                        <span className="truncate font-medium text-ink">
                           {item.label}
                         </span>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {item.meta && (
-                          <span className="hidden max-w-[200px] truncate text-[11px] text-[#6B7280] sm:inline">
+                          <span className="hidden max-w-[200px] truncate text-xs text-ink-4 sm:inline">
                             {item.meta}
                           </span>
                         )}
                         {isActive && (
-                          <ArrowRight className="h-3.5 w-3.5 text-[#134E4A]" />
+                          <ArrowRight className="h-3.5 w-3.5 text-ink" />
                         )}
                       </div>
                     </button>
@@ -393,7 +393,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#D9DDD9] bg-[#F7F8F7] px-4 py-2 text-[11px] text-[#6B7280]">
+        <div className="flex items-center justify-between border-t border-line bg-paper-2 px-4 py-2 text-xs text-ink-4">
           <span>Piltangenter navigerar · Enter öppnar · Esc stänger</span>
           <span>Inloggad: {activeOperator.name}</span>
         </div>

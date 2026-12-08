@@ -44,21 +44,21 @@ export function TopBar({
     : 'Hämta senaste data'
 
   return (
-    <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[#D9DDD9] bg-white px-4 sm:px-5 lg:px-7">
+    <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-ink bg-white px-4 sm:px-5 lg:px-7">
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Öppna menyn"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border border-[#CFD5D2] text-[#374151] hover:bg-[#F3F4F2] lg:hidden"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xs border border-line-strong text-ink-2 hover:bg-paper-3 lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
         <div className="min-w-0 leading-tight">
-          <h1 className="truncate text-[15px] font-semibold text-[#111827]">
+          <h1 className="truncate text-lg leading-6 font-bold text-ink">
             {PAGE_TITLES[activePage]}
           </h1>
-          <p className="hidden truncate text-[11.5px] text-[#4B5563] sm:block">
+          <p className="hidden truncate text-xs text-ink-4 sm:block">
             {PAGE_DESCRIPTIONS[activePage]}
           </p>
         </div>
@@ -69,13 +69,13 @@ export function TopBar({
           type="button"
           onClick={onOpenCommandPalette}
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
-          className="hidden h-9 w-64 items-center justify-between gap-2 rounded-[5px] border border-[#D9DDD9] bg-[#F7F8F7] px-2.5 text-xs text-[#4B5563] transition-colors hover:border-[#BFC7C3] hover:bg-white md:inline-flex xl:w-72"
+          className="hidden h-9 w-64 items-center justify-between gap-2 rounded-xs border border-line-strong bg-white px-2.5 text-xs text-ink-3 transition-colors hover:border-ink md:inline-flex xl:w-72"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-ink-4" />
             <span className="truncate">Sök projekt, plocklista, artikel…</span>
           </span>
-          <kbd className="shrink-0 rounded-[3px] border border-[#D9DDD9] bg-white px-1.5 py-px font-sans text-[10.5px] font-medium text-[#6B7280]">
+          <kbd className="shrink-0 rounded-xs border border-line bg-white px-1.5 py-px font-sans text-xs font-medium text-ink-4">
             {isMac ? '⌘K' : 'Ctrl K'}
           </kbd>
         </button>
@@ -84,7 +84,7 @@ export function TopBar({
           type="button"
           onClick={onOpenCommandPalette}
           aria-label="Sök"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[5px] border border-[#CFD5D2] bg-white text-[#374151] hover:bg-[#F3F4F2] md:hidden"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xs border border-line-strong bg-white text-ink-2 hover:bg-paper-3 md:hidden"
         >
           <Search className="h-4 w-4" />
         </button>
@@ -94,17 +94,17 @@ export function TopBar({
           onClick={onRefresh}
           title={refreshLabel}
           aria-label={refreshLabel}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[5px] border border-[#CFD5D2] bg-white text-[#374151] transition-colors hover:bg-[#F3F4F2] hover:text-[#111827]"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xs border border-line-strong bg-white text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink"
         >
           <RefreshCw
-            className={`h-4 w-4 ${refreshing ? 'animate-spin text-[#134E4A]' : ''}`}
+            className={`h-4 w-4 ${refreshing ? 'animate-spin text-ink' : ''}`}
           />
         </button>
 
         <button
           type="button"
           onClick={onQuickCreatePicklist}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#0F3F3C]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xs bg-brand px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-hover"
         >
           <Plus className="h-4 w-4" />
           <span className="hidden min-[400px]:inline">Ny plocklista</span>

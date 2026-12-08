@@ -58,9 +58,9 @@ const SEVERITY_ORDER: Record<TodoSeverity, number> = {
 }
 
 const SEVERITY_STYLES: Record<TodoSeverity, { bar: string; label: string; text: string }> = {
-  critical: { bar: 'bg-[#B91C1C]', label: 'Brådskande', text: 'text-[#991B1B]' },
-  warning: { bar: 'bg-[#B45309]', label: 'Bör göras', text: 'text-[#92400E]' },
-  info: { bar: 'bg-[#134E4A]', label: 'Nästa steg', text: 'text-[#134E4A]' },
+  critical: { bar: 'bg-danger', label: 'Brådskande', text: 'text-danger-strong' },
+  warning: { bar: 'bg-warn', label: 'Bör göras', text: 'text-warn-strong' },
+  info: { bar: 'bg-brand', label: 'Nästa steg', text: 'text-ink' },
 }
 
 /** Turn the dashboard data into a short, prioritised list of things a person should do next. */
@@ -74,7 +74,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `pl-critical-${pl.id}`,
         severity: 'critical',
-        icon: <AlertOctagon className="h-4 w-4 text-[#B91C1C]" />,
+        icon: <AlertOctagon className="h-4 w-4 text-danger" />,
         title: `${pl.picklistNumber} har ${pluralizeSv(pl.criticalFindingsCount, 'kritisk avvikelse', 'kritiska avvikelser')}`,
         detail: `${pl.title} · ${pl.projectName}. Måste åtgärdas innan listan kan godkännas.`,
         actionLabel: 'Åtgärda',
@@ -84,7 +84,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `pl-review-${pl.id}`,
         severity: 'warning',
-        icon: <ClipboardCheck className="h-4 w-4 text-[#B45309]" />,
+        icon: <ClipboardCheck className="h-4 w-4 text-warn" />,
         title: `${pl.picklistNumber} är inte kontrollerad`,
         detail: `${pl.title} · behövs ${formatDate(pl.neededByDate)}. Kör kontrollen och godkänn listan.`,
         actionLabel: 'Kontrollera',
@@ -94,7 +94,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `pl-approve-${pl.id}`,
         severity: 'info',
-        icon: <ClipboardCheck className="h-4 w-4 text-[#134E4A]" />,
+        icon: <ClipboardCheck className="h-4 w-4 text-ink" />,
         title: `${pl.picklistNumber} väntar på godkännande`,
         detail: `${pl.title} · behövs ${formatDate(pl.neededByDate)}.`,
         actionLabel: 'Öppna',
@@ -104,7 +104,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `pl-ship-${pl.id}`,
         severity: 'info',
-        icon: <Truck className="h-4 w-4 text-[#134E4A]" />,
+        icon: <Truck className="h-4 w-4 text-ink" />,
         title: `${pl.picklistNumber} är packad och klar att skickas`,
         detail: `${pl.title} · ${formatWeight(pl.totalWeightKg)}. Boka transport till arbetsplatsen.`,
         actionLabel: 'Boka transport',
@@ -118,7 +118,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `kma-${pb.projectId}`,
         severity: 'critical',
-        icon: <AlertTriangle className="h-4 w-4 text-[#B91C1C]" />,
+        icon: <AlertTriangle className="h-4 w-4 text-danger" />,
         title: `KMA-åtgärd krävs i ${pb.code}`,
         detail: `${pb.name}. En eller flera kontrollpunkter uppfyller inte kraven.`,
         actionLabel: 'Visa kontroller',
@@ -129,7 +129,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
       todos.push({
         id: `budget-${pb.projectId}`,
         severity: 'warning',
-        icon: <AlertTriangle className="h-4 w-4 text-[#B45309]" />,
+        icon: <AlertTriangle className="h-4 w-4 text-warn" />,
         title: `${pb.code} är över materialbudget`,
         detail: `${formatPercent(pb.utilizationPercent)} av ${formatSek(pb.budgetSek)} använt eller reserverat.`,
         actionLabel: 'Visa ekonomi',
@@ -142,7 +142,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
     todos.push({
       id: 'sync-failed',
       severity: 'critical',
-      icon: <Plug className="h-4 w-4 text-[#B91C1C]" />,
+      icon: <Plug className="h-4 w-4 text-danger" />,
       title: `${pluralizeSv(data.kpis.failedSyncJobs, 'överföring', 'överföringar')} till andra system misslyckades`,
       detail: 'T.ex. bokföring i Fortnox. Uppgifterna finns kvar och kan skickas igen.',
       actionLabel: 'Visa och försök igen',
@@ -154,7 +154,7 @@ function buildTodos(data: DashboardDto): TodoItem[] {
     todos.push({
       id: 'low-stock',
       severity: 'warning',
-      icon: <Package className="h-4 w-4 text-[#B45309]" />,
+      icon: <Package className="h-4 w-4 text-warn" />,
       title: `${pluralizeSv(data.kpis.lowStockArticleCount, 'artikel', 'artiklar')} behöver beställas`,
       detail: 'Ledigt saldo är nere på eller under beställningspunkten.',
       actionLabel: 'Visa artiklar',
@@ -254,13 +254,13 @@ export function DashboardView({
       {/* What needs doing */}
       <section
         aria-labelledby="todo-heading"
-        className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white"
+        className="overflow-hidden rounded-xs border border-line bg-white"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#D9DDD9] px-4 py-3">
-          <h2 id="todo-heading" className="text-[14px] font-semibold text-[#111827]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+          <h2 id="todo-heading" className="text-sm font-semibold text-ink">
             Att göra nu
           </h2>
-          <p className="text-xs text-[#4B5563]">
+          <p className="text-xs text-ink-3">
             {todos.length === 0
               ? 'Allt är i ordning'
               : `${pluralizeSv(todos.length, 'sak', 'saker')} att ta hand om${
@@ -269,13 +269,13 @@ export function DashboardView({
           </p>
         </div>
         {todos.length === 0 ? (
-          <div className="flex items-center gap-2.5 px-4 py-5 text-[13px] text-[#374151]">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#16A34A]" />
+          <div className="flex items-center gap-2.5 px-4 py-5 text-[13px] text-ink-2">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
             Inget kräver åtgärd just nu. Nya plocklistor, avvikelser och lagerbrister
             dyker upp här.
           </div>
         ) : (
-          <ul className="divide-y divide-[#E8EBE8]">
+          <ul className="divide-y divide-line-soft">
             {todos.slice(0, 6).map((todo, index) => {
               const style = SEVERITY_STYLES[todo.severity]
               // Only the single most important item gets the filled "do this first" button.
@@ -285,21 +285,21 @@ export function DashboardView({
                   <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${style.bar}`} />
                   <span className="mt-0.5 shrink-0 self-start">{todo.icon}</span>
                   <div className="min-w-0 flex-1 basis-56">
-                    <p className="text-[13px] font-semibold text-[#111827]">
-                      <span className={`mr-2 text-[11px] font-semibold tracking-wide uppercase ${style.text}`}>
+                    <p className="text-[13px] font-semibold text-ink">
+                      <span className={`mr-2 text-xs font-semibold ${style.text}`}>
                         {style.label}
                       </span>
                       {todo.title}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#4B5563]">{todo.detail}</p>
+                    <p className="mt-0.5 text-xs text-ink-3">{todo.detail}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate(todo.intent)}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[5px] px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xs px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
                       isFirst
-                        ? 'bg-[#134E4A] text-white hover:bg-[#0F3F3C]'
-                        : 'border border-[#CFD5D2] bg-white text-[#134E4A] hover:bg-[#F3F4F2]'
+                        ? 'bg-brand text-white hover:bg-brand-hover'
+                        : 'border border-line-strong bg-white text-ink hover:bg-paper-3'
                     }`}
                   >
                     {todo.actionLabel}
@@ -309,7 +309,7 @@ export function DashboardView({
               )
             })}
             {todos.length > 6 && (
-              <li className="px-5 py-2.5 text-xs text-[#4B5563]">
+              <li className="px-5 py-2.5 text-xs text-ink-3">
                 + {todos.length - 6} till – se respektive sida.
               </li>
             )}
@@ -318,22 +318,22 @@ export function DashboardView({
       </section>
 
       {/* Key figures */}
-      <section aria-label="Nyckeltal" className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-        <div className="grid grid-cols-1 gap-px bg-[#E5E7E5] sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-white">
+      <section aria-label="Nyckeltal" className="overflow-hidden rounded-xs border border-line bg-white">
+        <div className="grid grid-cols-1 gap-px bg-paper-3 sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-white">
           <button
             type="button"
             onClick={() => onNavigate({ page: 'picklists' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-[#F7F8F7]"
+            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
           >
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+            <p className="text-xs font-semibold text-ink-3">
               Pågående plocklistor
             </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
               {kpis.openPicklists}
             </p>
-            <p className="mt-1.5 text-xs text-[#4B5563]">
+            <p className="mt-1.5 text-xs text-ink-3">
               {kpis.openCriticalFindings > 0 ? (
-                <span className="font-medium text-[#B91C1C]">
+                <span className="font-medium text-danger">
                   {pluralizeSv(kpis.openCriticalFindings, 'kritisk avvikelse', 'kritiska avvikelser')}
                 </span>
               ) : (
@@ -349,19 +349,19 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'inventory', lowStockOnly: true })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-[#F7F8F7]"
+            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
           >
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+            <p className="text-xs font-semibold text-ink-3">
               Lågt lagersaldo
             </p>
             <p
               className={`mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap tabular-nums ${
-                kpis.lowStockArticleCount > 0 ? 'text-[#B91C1C]' : 'text-[#111827]'
+                kpis.lowStockArticleCount > 0 ? 'text-danger' : 'text-ink'
               }`}
             >
               {kpis.lowStockArticleCount}
             </p>
-            <p className="mt-1.5 text-xs text-[#4B5563]">
+            <p className="mt-1.5 text-xs text-ink-3">
               {kpis.lowStockArticleCount === 1 ? 'artikel' : 'artiklar'} under
               beställningspunkt
             </p>
@@ -370,29 +370,29 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate({ page: 'transports' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-[#F7F8F7]"
+            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
           >
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+            <p className="text-xs font-semibold text-ink-3">
               Transporter ej levererade
             </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
               {kpis.plannedTransports}
             </p>
-            <p className="mt-1.5 text-xs text-[#4B5563]">Bokade eller på väg</p>
+            <p className="mt-1.5 text-xs text-ink-3">Bokade eller på väg</p>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate({ page: 'economy' })}
-            className="px-5 py-4 text-left transition-colors hover:!bg-[#F7F8F7]"
+            className="px-5 py-4 text-left transition-colors hover:!bg-paper-2"
           >
-            <p className="text-[11px] font-semibold tracking-wider text-[#4B5563] uppercase">
+            <p className="text-xs font-semibold text-ink-3">
               Materialkostnad (netto)
             </p>
-            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-[#111827] tabular-nums">
+            <p className="mt-1.5 text-[26px] leading-tight font-bold whitespace-nowrap text-ink tabular-nums">
               {formatSek(netCostTotal)}
             </p>
-            <p className="mt-1.5 text-xs text-[#4B5563] tabular-nums">
+            <p className="mt-1.5 text-xs text-ink-3 tabular-nums">
               {formatPercent(netPct)} av {formatSek(kpis.totalBudgetSek)} ·{' '}
               {formatSek(kpis.totalReservedSek)} reserverat
             </p>
@@ -403,15 +403,15 @@ export function DashboardView({
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         <div className="min-w-0 space-y-5 xl:col-span-8">
           {/* Picklists */}
-          <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-            <div className="flex items-center justify-between border-b border-[#D9DDD9] px-4 py-3">
-              <h2 className="text-[13px] font-semibold text-[#111827]">
+          <section className="overflow-hidden rounded-xs border border-line bg-white">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <h2 className="text-[13px] font-semibold text-ink">
                 Senaste plocklistor
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'picklists' })}
-                className="inline-flex h-8 items-center gap-1 rounded-[5px] px-2 text-xs font-medium text-[#134E4A] hover:bg-[#F3F4F2]"
+                className="inline-flex h-8 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink hover:bg-paper-3"
               >
                 Alla plocklistor
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -419,13 +419,13 @@ export function DashboardView({
             </div>
 
             {recentPicklists.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-[#4B5563]">
+              <p className="px-4 py-8 text-center text-xs text-ink-3">
                 Inga plocklistor ännu. Skapa en med knappen ”Ny plocklista”.
               </p>
             ) : (
               <div className="relative overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                  <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-3">
                     <tr>
                       <th scope="col" className="px-3 py-2.5">Plocklista</th>
                       <th scope="col" className="px-3 py-2.5 whitespace-nowrap">Status</th>
@@ -434,14 +434,14 @@ export function DashboardView({
                       <th scope="col" className="hidden px-3 py-2.5 text-right whitespace-nowrap sm:table-cell">Belopp</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E8EBE8]">
+                  <tbody className="divide-y divide-line-soft">
                     {recentPicklists.map((pl) => {
                       const open = () => onNavigate({ page: 'picklists', picklistId: pl.id })
                       return (
                         <tr
                           key={pl.id}
                           onClick={open}
-                          className="cursor-pointer transition-colors hover:bg-[#F7F8F7]"
+                          className="cursor-pointer transition-colors hover:bg-paper-2"
                         >
                           <td className="min-w-0 px-3 py-2.5 align-top">
                             <button
@@ -454,14 +454,14 @@ export function DashboardView({
                             >
                               <span className="flex flex-wrap items-baseline gap-x-2">
                                 <CodeBadge>{pl.picklistNumber}</CodeBadge>
-                                <span className="text-[11px] text-[#4B5563] tabular-nums">
+                                <span className="text-xs text-ink-3 tabular-nums">
                                   behövs {formatDate(pl.neededByDate)}
                                 </span>
                               </span>
-                              <span className="mt-0.5 block font-medium text-[#111827] hover:underline">
+                              <span className="mt-0.5 block font-medium text-ink hover:underline">
                                 {pl.title}
                               </span>
-                              <span className="mt-0.5 block text-[11px] text-[#4B5563]">
+                              <span className="mt-0.5 block text-xs text-ink-3">
                                 {pl.projectName}
                               </span>
                             </button>
@@ -471,25 +471,25 @@ export function DashboardView({
                           </td>
                           <td className="hidden px-3 py-2.5 align-top whitespace-nowrap sm:table-cell">
                             {pl.criticalFindingsCount > 0 ? (
-                              <span className="font-medium text-[#B91C1C] tabular-nums">
+                              <span className="font-medium text-danger tabular-nums">
                                 {pluralizeSv(pl.criticalFindingsCount, 'kritisk avvikelse', 'kritiska avvikelser')}
                               </span>
                             ) : pl.openFindingsCount > 0 ? (
-                              <span className="font-medium text-[#B45309] tabular-nums">
+                              <span className="font-medium text-warn tabular-nums">
                                 {pluralizeSv(pl.openFindingsCount, 'avvikelse', 'avvikelser')}
                               </span>
                             ) : pl.aiReviewStatus === 'Godkänd' ? (
-                              <span className="inline-flex items-center gap-1 text-[#166534]">
+                              <span className="inline-flex items-center gap-1 text-ok">
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Godkänd
                               </span>
                             ) : (
-                              <span className="text-[#4B5563]">Ej kontrollerad</span>
+                              <span className="text-ink-3">Ej kontrollerad</span>
                             )}
                           </td>
-                          <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums md:table-cell">
+                          <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-3 tabular-nums md:table-cell">
                             {formatWeight(pl.totalWeightKg)}
                           </td>
-                          <td className="hidden px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-[#111827] tabular-nums sm:table-cell">
+                          <td className="hidden px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-ink tabular-nums sm:table-cell">
                             {formatSek(pl.totalCostSek)}
                           </td>
                         </tr>
@@ -502,9 +502,9 @@ export function DashboardView({
           </section>
 
           {/* Project budgets */}
-          <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-            <div className="flex items-center justify-between border-b border-[#D9DDD9] px-4 py-3">
-              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#111827]">
+          <section className="overflow-hidden rounded-xs border border-line bg-white">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
                 Projekt: budget och KMA
                 <InfoTip label="Hur räknas budgetutnyttjandet?" align="right">
                   Använt = förbrukat (netto) plus reserverat, i procent av
@@ -514,7 +514,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'economy' })}
-                className="inline-flex h-8 items-center gap-1 rounded-[5px] px-2 text-xs font-medium text-[#134E4A] hover:bg-[#F3F4F2]"
+                className="inline-flex h-8 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink hover:bg-paper-3"
               >
                 Ekonomi
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -523,7 +523,7 @@ export function DashboardView({
 
             <div className="relative overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
+                <thead className="border-b border-ink bg-paper text-xs font-semibold text-ink-3">
                   <tr>
                     <th scope="col" className="px-3 py-2.5">Projekt</th>
                     <th scope="col" className="px-3 py-2.5 whitespace-nowrap">KMA</th>
@@ -533,7 +533,7 @@ export function DashboardView({
                     <th scope="col" className="px-3 py-2.5 text-right whitespace-nowrap">Använt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8EBE8]">
+                <tbody className="divide-y divide-line-soft">
                   {projectBudgets.map((pb) => {
                     const over = pb.utilizationPercent > 100
                     const near = pb.utilizationPercent >= 85
@@ -543,7 +543,7 @@ export function DashboardView({
                       <tr
                         key={pb.projectId}
                         onClick={open}
-                        className="cursor-pointer transition-colors hover:bg-[#F7F8F7]"
+                        className="cursor-pointer transition-colors hover:bg-paper-2"
                       >
                         <td className="min-w-0 px-3 py-2.5 align-top">
                           <button
@@ -555,7 +555,7 @@ export function DashboardView({
                             className="text-left"
                           >
                             <CodeBadge>{pb.code}</CodeBadge>
-                            <span className="mt-0.5 block font-medium text-[#111827] hover:underline">
+                            <span className="mt-0.5 block font-medium text-ink hover:underline">
                               {pb.name}
                             </span>
                           </button>
@@ -563,31 +563,31 @@ export function DashboardView({
                         <td className="px-3 py-2.5 align-top whitespace-nowrap">
                           <KmaStatusBadge status={pb.kmaStatus} />
                         </td>
-                        <td className="hidden px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-[#111827] tabular-nums sm:table-cell">
+                        <td className="hidden px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-ink tabular-nums sm:table-cell">
                           {formatSek(pb.netCostSek)}
                         </td>
-                        <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums lg:table-cell">
+                        <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-3 tabular-nums lg:table-cell">
                           {formatSek(pb.reservedSek)}
                         </td>
-                        <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-[#4B5563] tabular-nums md:table-cell">
+                        <td className="hidden px-3 py-2.5 text-right align-top whitespace-nowrap text-ink-3 tabular-nums md:table-cell">
                           {formatSek(pb.budgetSek)}
                         </td>
                         <td className="px-3 py-2.5 align-top whitespace-nowrap tabular-nums">
                           <div className="flex items-center justify-end gap-2">
                             <div
-                              className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[#E5E8E5] sm:block"
+                              className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-paper-3 sm:block"
                               aria-hidden="true"
                             >
                               <div
                                 className={`h-full ${
-                                  over ? 'bg-[#B91C1C]' : near ? 'bg-[#B45309]' : 'bg-[#134E4A]'
+                                  over ? 'bg-danger' : near ? 'bg-warn' : 'bg-brand'
                                 }`}
                                 style={{ width: `${fillWidth}%` }}
                               />
                             </div>
                             <span
-                              className={`w-12 text-right text-[12px] font-medium ${
-                                over ? 'text-[#B91C1C]' : near ? 'text-[#B45309]' : 'text-[#374151]'
+                              className={`w-12 text-right text-xs font-medium ${
+                                over ? 'text-danger' : near ? 'text-warn' : 'text-ink-2'
                               }`}
                             >
                               {formatPercent(pb.utilizationPercent)}
@@ -605,9 +605,9 @@ export function DashboardView({
 
         <div className="min-w-0 space-y-5 xl:col-span-4">
           {/* Low stock */}
-          <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-            <div className="flex items-center justify-between border-b border-[#D9DDD9] px-4 py-3">
-              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#111827]">
+          <section className="overflow-hidden rounded-xs border border-line bg-white">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <h2 className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
                 Lågt lagersaldo
                 <InfoTip label="Vad är beställningspunkt?" align="right">
                   {GLOSSARY.bestallningspunkt}
@@ -616,7 +616,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate({ page: 'inventory', lowStockOnly: true })}
-                className="inline-flex h-8 items-center gap-1 rounded-[5px] px-2 text-xs font-medium text-[#134E4A] hover:bg-[#F3F4F2]"
+                className="inline-flex h-8 items-center gap-1 rounded-xs px-2 text-xs font-medium text-ink hover:bg-paper-3"
               >
                 Visa i lagret
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -624,22 +624,22 @@ export function DashboardView({
             </div>
 
             {lowStockAlerts.length === 0 ? (
-              <p className="flex items-center gap-2 px-4 py-5 text-xs text-[#374151]">
-                <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
+              <p className="flex items-center gap-2 px-4 py-5 text-xs text-ink-2">
+                <CheckCircle2 className="h-4 w-4 text-ok" />
                 Alla artiklar har tillräckligt saldo.
               </p>
             ) : (
-              <ul className="divide-y divide-[#E8EBE8]">
+              <ul className="divide-y divide-line-soft">
                 {lowStockAlerts.map((item) => (
                   <li key={item.articleId}>
                     <button
                       type="button"
                       onClick={() => onNavigate({ page: 'inventory', lowStockOnly: true })}
-                      className="flex w-full items-start justify-between gap-3 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[#F7F8F7]"
+                      className="flex w-full items-start justify-between gap-3 px-4 py-2.5 text-left text-xs transition-colors hover:bg-paper-2"
                     >
                       <span className="min-w-0">
-                        <span className="block font-medium text-[#111827]">{item.name}</span>
-                        <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-[#4B5563]">
+                        <span className="block font-medium text-ink">{item.name}</span>
+                        <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-ink-3">
                           <span className="font-mono">{item.sku}</span>
                           <span>
                             Hylla <ShelfBadge location={item.shelfLocation} />
@@ -647,10 +647,10 @@ export function DashboardView({
                         </span>
                       </span>
                       <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-                        <span className="block font-semibold text-[#B91C1C]">
+                        <span className="block font-semibold text-danger">
                           {formatNumber(item.availableQuantity)} {item.unit} ledigt
                         </span>
-                        <span className="block text-[11px] text-[#4B5563]">
+                        <span className="block text-xs text-ink-3">
                           min {formatNumber(item.minStockLevel)} {item.unit}
                         </span>
                       </span>
@@ -662,19 +662,19 @@ export function DashboardView({
           </section>
 
           {/* Activity */}
-          <section className="overflow-hidden rounded-[6px] border border-[#D9DDD9] bg-white">
-            <div className="border-b border-[#D9DDD9] px-4 py-3">
-              <h2 className="text-[13px] font-semibold text-[#111827]">
+          <section className="overflow-hidden rounded-xs border border-line bg-white">
+            <div className="border-b border-line px-4 py-3">
+              <h2 className="text-[13px] font-semibold text-ink">
                 Senaste händelser
               </h2>
             </div>
 
             {recentActivity.length === 0 ? (
-              <p className="px-4 py-6 text-center text-xs text-[#4B5563]">
+              <p className="px-4 py-6 text-center text-xs text-ink-3">
                 Inga händelser ännu.
               </p>
             ) : (
-              <ul className="divide-y divide-[#E8EBE8]">
+              <ul className="divide-y divide-line-soft">
                 {recentActivity.slice(0, 6).map((act) => {
                   const target = referenceIntent(act.referenceId, data)
                   const failed = act.severity === 'Kritisk'
@@ -682,26 +682,26 @@ export function DashboardView({
                     <>
                       <span className="flex items-baseline justify-between gap-2">
                         <span
-                          className={`text-xs font-medium ${failed ? 'text-[#991B1B]' : 'text-[#111827]'}`}
+                          className={`text-xs font-medium ${failed ? 'text-danger-strong' : 'text-ink'}`}
                         >
                           {failed && (
                             <AlertOctagon
                               aria-label="Misslyckad:"
-                              className="mr-1 inline h-3.5 w-3.5 -translate-y-px text-[#B91C1C]"
+                              className="mr-1 inline h-3.5 w-3.5 -translate-y-px text-danger"
                             />
                           )}
                           {humanizeSwedishText(act.title)}
                         </span>
-                        <span className="shrink-0 text-[11px] whitespace-nowrap text-[#4B5563] tabular-nums">
+                        <span className="shrink-0 text-xs whitespace-nowrap text-ink-3 tabular-nums">
                           {formatShortDateTime(act.timestamp)}
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-[12px] leading-snug text-[#4B5563]">
+                      <span className="mt-0.5 block text-xs leading-snug text-ink-3">
                         {humanizeSwedishText(act.description)}
                       </span>
-                      <span className="mt-1 flex items-center gap-2 text-[11px] text-[#4B5563]">
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink-3">
                         {act.referenceId && (
-                          <span className={`font-mono ${target ? 'text-[#134E4A] underline-offset-2 group-hover:underline' : 'text-[#374151]'}`}>
+                          <span className={`font-mono ${target ? 'text-ink underline-offset-2 group-hover:underline' : 'text-ink-2'}`}>
                             {act.referenceId}
                           </span>
                         )}
@@ -715,7 +715,7 @@ export function DashboardView({
                         <button
                           type="button"
                           onClick={() => onNavigate(target)}
-                          className="group block w-full px-4 py-2.5 text-left transition-colors hover:bg-[#F7F8F7]"
+                          className="group block w-full px-4 py-2.5 text-left transition-colors hover:bg-paper-2"
                         >
                           {body}
                         </button>

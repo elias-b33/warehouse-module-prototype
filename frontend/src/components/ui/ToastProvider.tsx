@@ -100,39 +100,39 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           const config =
             toast.variant === 'success'
               ? {
-                  bar: 'bg-[#134E4A]',
-                  icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-[#134E4A]" />,
+                  bar: 'bg-brand',
+                  icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-ink" />,
                 }
               : toast.variant === 'warning'
                 ? {
-                    bar: 'bg-[#B45309]',
-                    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" />,
+                    bar: 'bg-warn',
+                    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-warn" />,
                   }
                 : toast.variant === 'error'
                   ? {
-                      bar: 'bg-[#B91C1C]',
-                      icon: <XCircle className="h-4 w-4 shrink-0 text-[#B91C1C]" />,
+                      bar: 'bg-danger',
+                      icon: <XCircle className="h-4 w-4 shrink-0 text-danger" />,
                     }
                   : {
-                      bar: 'bg-[#374151]',
-                      icon: <Info className="h-4 w-4 shrink-0 text-[#374151]" />,
+                      bar: 'bg-ink-2',
+                      icon: <Info className="h-4 w-4 shrink-0 text-ink-2" />,
                     }
 
           return (
             <div
               key={toast.id}
               role={toast.variant === 'error' ? 'alert' : 'status'}
-              className="pointer-events-auto relative overflow-hidden rounded-[6px] border border-[#CFD5D2] bg-white px-3.5 py-3 pl-4 shadow-md"
+              className="pointer-events-auto relative overflow-hidden rounded-xs border border-line-strong bg-white px-3.5 py-3 pl-4 shadow-md"
             >
               <div className={`absolute inset-y-0 left-0 w-[3px] ${config.bar}`} />
               <div className="flex items-start gap-2.5">
                 <div className="mt-0.5">{config.icon}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#111827]">
+                  <p className="text-xs font-semibold text-ink">
                     {toast.title}
                   </p>
                   {toast.description && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-[#4B5563]">
+                    <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
                       {toast.description}
                     </p>
                   )}
@@ -143,7 +143,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                         toast.action?.onClick()
                         dismiss(toast.id)
                       }}
-                      className="mt-2 inline-flex h-7 items-center rounded-[4px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-semibold text-[#134E4A] hover:bg-[#F3F4F2]"
+                      className="mt-2 inline-flex h-7 items-center rounded-xs border border-line-strong bg-white px-2.5 text-xs font-semibold text-ink hover:bg-paper-3"
                     >
                       {toast.action.label}
                     </button>
@@ -153,7 +153,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => dismiss(toast.id)}
                   aria-label="Stäng notis"
-                  className="-m-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#6B7280] transition-colors hover:bg-[#F3F4F2] hover:text-[#374151]"
+                  className="-m-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xs text-ink-4 transition-colors hover:bg-paper-3 hover:text-ink-2"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

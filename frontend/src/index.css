@@ -1,40 +1,127 @@
+@import "@fontsource-variable/schibsted-grotesk";
 @import "tailwindcss";
+
+/*
+  ByggKMA design tokens — "Byggritning"
+  The app should feel like a construction drawing or a delivery note: white sheets
+  on a concrete-grey table, black ink rules, black primary actions, and safety
+  yellow used only as a highlighter for "selected / current". Status colours are
+  strictly semantic (red = stop, amber = attention, green = done, blue = in progress).
+  Fonts are self-hosted (no requests to Google from the user's browser).
+*/
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* IDs like PL-2026-001 use the text face with tabular figures, not a code font */
+  --font-mono: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, sans-serif;
+  --font-mono--font-feature-settings: "tnum";
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Surfaces */
+  --color-canvas: #e4e1da;
+  --color-paper: #ffffff;
+  --color-paper-2: #f5f3ef;
+  --color-paper-3: #ece9e3;
+
+  /* Ink (text) — all ≥ 4.5:1 on white except ink-5 (icons, placeholders) */
+  --color-ink: #1b1a17;
+  --color-ink-2: #3d3a35;
+  --color-ink-3: #55524b;
+  --color-ink-4: #69655d;
+  --color-ink-5: #8e897f;
+
+  /* Rules */
+  --color-line: #cdc9c0;
+  --color-line-soft: #e3dfd8;
+  --color-line-strong: #949086;
+
+  /* Actions & selection */
+  --color-brand: #1b1a17;
+  --color-brand-hover: #3a3732;
+  --color-marker: #f2c400;
+  --color-marker-soft: #fff1b8;
+
+  /* Semantic status */
+  --color-danger: #b42318;
+  --color-danger-strong: #912018;
+  --color-danger-ink: #7a271a;
+  --color-danger-soft: #fef3f2;
+  --color-danger-tint: #fee4e2;
+  --color-danger-line: #f2b8b0;
+
+  --color-warn: #b54708;
+  --color-warn-strong: #93370d;
+  --color-warn-ink: #7a2e0e;
+  --color-warn-soft: #fef0c7;
+  --color-warn-softer: #fffaeb;
+  --color-warn-line: #f3d58e;
+
+  --color-ok: #067647;
+  --color-ok-strong: #085d3a;
+  --color-ok-soft: #e3f4ea;
+  --color-ok-line: #a9dcbf;
+  --color-ok-dot: #17b26a;
+
+  --color-info: #1849a9;
+  --color-info-soft: #e8effb;
+  --color-info-line: #b2ccf2;
+
+  /* Warehouse floor (high-contrast dark pick mode) and code viewers */
+  --color-night: #151412;
+  --color-night-2: #201e1b;
+  --color-night-line: #34312c;
+}
 
 @layer base {
   :root {
     color-scheme: light;
-    --brand-petrol: #134e4a;
-    --brand-petrol-hover: #0f3f3c;
-    --brand-petrol-tint: rgba(19, 78, 74, 0.07);
-    --surface-canvas: #f3f4f2;
-    --surface-rail: #f7f8f7;
-    --surface-panel: #ffffff;
-    --border-structural: #d9ddd9;
-    --border-row: #e8ebe8;
-    --ink-primary: #111827;
-    --ink-secondary: #4b5563;
-    --ink-muted: #6b7280;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: var(--surface-canvas);
-    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01";
   }
 
-  code,
-  pre,
-  .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  ::selection {
+    background: var(--color-marker-soft);
+    color: var(--color-ink);
   }
+
+  pre,
+  code,
+  kbd {
+    font-family: var(--font-code);
+  }
+
+  /* Headings and figures: slightly tighter, like lettering on a drawing */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Real code (JSON payloads) keeps a monospace face even when marked font-mono */
+pre.font-mono,
+code.font-mono {
+  font-family: var(--font-code);
+  font-feature-settings: normal;
 }
 
 /* Visible keyboard focus everywhere (mouse clicks stay clean via :focus-visible) */
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #134e4a;
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--color-marker);
 }
 
 :where(input, select, textarea):focus-visible {
@@ -57,8 +144,8 @@
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -66,12 +153,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd2ce;
+  background: #bdb8ae;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca5a0;
+  background: #949086;
 }
 
 /* Print support for Följesedel */

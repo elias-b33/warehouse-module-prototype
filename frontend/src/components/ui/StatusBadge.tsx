@@ -53,8 +53,22 @@ const TRANSPORT_STATUS_HINTS: Record<TransportStatus, string> = {
   Levererad: 'Mottagen och kvitterad på arbetsplatsen.',
 }
 
+/*
+  Status tags read like a stamp on a delivery note: a thin frame in the status colour.
+  Only states that stop the work (critical, action required, failed) are filled.
+*/
 const flatTag =
-  'inline-flex shrink-0 items-center rounded-[4px] px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap'
+  'inline-flex shrink-0 items-center rounded-xs border px-1.5 py-px text-xs font-medium whitespace-nowrap'
+
+const TONE = {
+  strong: 'border-ink bg-paper text-ink',
+  neutral: 'border-line-strong bg-paper text-ink-2',
+  muted: 'border-line bg-paper text-ink-4',
+  ok: 'border-ok/60 bg-paper text-ok',
+  warn: 'border-warn/60 bg-paper text-warn',
+  info: 'border-info/50 bg-paper text-info',
+  stop: 'border-danger bg-danger font-semibold text-white',
+} as const
 
 export function CodeBadge({
   children,
@@ -65,7 +79,7 @@ export function CodeBadge({
 }) {
   return (
     <span
-      className={`font-mono text-[12px] font-medium whitespace-nowrap text-[#374151] tabular-nums ${className}`}
+      className={`font-mono text-xs font-medium whitespace-nowrap text-ink-2 tabular-nums ${className}`}
     >
       {children}
     </span>
@@ -74,7 +88,7 @@ export function CodeBadge({
 
 export function ShelfBadge({ location }: { location: string }) {
   return (
-    <span className="font-mono text-[11.5px] whitespace-nowrap text-[#4B5563] tabular-nums">
+    <span className="font-mono text-xs whitespace-nowrap text-ink-3 tabular-nums">
       {location}
     </span>
   )
@@ -82,13 +96,13 @@ export function ShelfBadge({ location }: { location: string }) {
 
 export function PicklistStatusBadge({ status }: { status: PicklistStatus }) {
   const styles: Record<PicklistStatus, string> = {
-    Utkast: 'bg-[#ECEEEB] text-[#374151]',
-    AiGranskad: 'bg-[#FEF3C7] text-[#92400E]',
-    Godkänd: 'bg-[#E6F4EE] text-[#134E4A]',
-    UnderPlock: 'bg-[#E0F2FE] text-[#075985]',
-    Packad: 'bg-[#E6F0FA] text-[#1E40AF]',
-    Skickad: 'bg-[#E6F0FA] text-[#1E3A8A]',
-    Levererad: 'bg-[#DCFCE7] text-[#166534]',
+    Utkast: TONE.neutral,
+    AiGranskad: TONE.warn,
+    Godkänd: TONE.info,
+    UnderPlock: TONE.info,
+    Packad: TONE.info,
+    Skickad: TONE.info,
+    Levererad: TONE.ok,
   }
   return (
     <span
@@ -103,12 +117,12 @@ export function PicklistStatusBadge({ status }: { status: PicklistStatus }) {
 /** Secondary inline indicator — plain text, NO background pill or border */
 export function AiReviewStatusBadge({ status }: { status: AiReviewStatus }) {
   const color: Record<AiReviewStatus, string> = {
-    EjGranskad: 'text-[#6B7280]',
-    AvvikelserHittade: 'font-medium text-[#B45309]',
-    Godkänd: 'font-medium text-[#166534]',
+    EjGranskad: 'text-ink-4',
+    AvvikelserHittade: 'font-medium text-warn',
+    Godkänd: 'font-medium text-ok',
   }
   return (
-    <span className={`text-[11.5px] whitespace-nowrap ${color[status]}`}>
+    <span className={`text-xs whitespace-nowrap ${color[status]}`}>
       {AI_REVIEW_STATUS_LABELS[status]}
     </span>
   )
@@ -120,9 +134,9 @@ export function FindingSeverityBadge({
   severity: FindingSeverity
 }) {
   const styles: Record<FindingSeverity, string> = {
-    Kritisk: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
-    Varning: 'bg-[#FEF3C7] text-[#92400E]',
-    Förslag: 'bg-[#ECEEEB] text-[#374151]',
+    Kritisk: TONE.stop,
+    Varning: TONE.warn,
+    Förslag: TONE.neutral,
   }
   return (
     <span className={`${flatTag} ${styles[severity]}`}>
@@ -138,7 +152,7 @@ export function FindingCategoryBadge({
   category: FindingCategory
 }) {
   return (
-    <span className="text-[11.5px] font-medium whitespace-nowrap text-[#4B5563]">
+    <span className="text-xs font-medium whitespace-nowrap text-ink-3">
       {FINDING_CATEGORY_LABELS[category]}
     </span>
   )
@@ -147,7 +161,7 @@ export function FindingCategoryBadge({
 /** Secondary inline indicator — plain mono text, NO pill */
 export function FindingSourceBadge({ source }: { source: FindingSource }) {
   return (
-    <span className="font-mono text-[11px] whitespace-nowrap text-[#6B7280]">
+    <span className="font-mono text-xs whitespace-nowrap text-ink-4">
       {source}
     </span>
   )
@@ -159,9 +173,9 @@ export function FindingResolutionBadge({
   status: FindingResolutionStatus
 }) {
   const styles: Record<FindingResolutionStatus, string> = {
-    Öppen: 'bg-[#FEF3C7] text-[#92400E]',
-    Åtgärdad: 'bg-[#E6F4EE] text-[#134E4A]',
-    Ignorerad: 'bg-[#ECEEEB] text-[#4B5563]',
+    Öppen: TONE.warn,
+    Åtgärdad: TONE.ok,
+    Ignorerad: TONE.muted,
   }
   return (
     <span className={`${flatTag} ${styles[status]}`}>
@@ -176,9 +190,9 @@ export function KmaStatusBadge({
   status: KmaStatus | KmaCheckStatus
 }) {
   const styles: Record<KmaStatus | KmaCheckStatus, string> = {
-    Godkänd: 'bg-[#E6F4EE] text-[#134E4A]',
-    Pågår: 'bg-[#FEF3C7] text-[#92400E]',
-    ÅtgärdKrävs: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
+    Godkänd: TONE.ok,
+    Pågår: TONE.warn,
+    ÅtgärdKrävs: TONE.stop,
   }
   return (
     <span
@@ -192,7 +206,7 @@ export function KmaStatusBadge({
 
 export function KmaCategoryBadge({ category }: { category: KmaCategory }) {
   return (
-    <span className={`${flatTag} bg-[#ECEEEB] text-[#374151]`}>
+    <span className={`${flatTag} ${TONE.neutral}`}>
       {KMA_CATEGORY_LABELS[category]}
     </span>
   )
@@ -200,10 +214,10 @@ export function KmaCategoryBadge({ category }: { category: KmaCategory }) {
 
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   const styles: Record<ProjectStatus, string> = {
-    Aktiv: 'bg-[#E6F4EE] text-[#134E4A]',
-    Planerad: 'bg-[#E6F0FA] text-[#1E40AF]',
-    Pausad: 'bg-[#FEF3C7] text-[#92400E]',
-    Avslutad: 'bg-[#ECEEEB] text-[#4B5563]',
+    Aktiv: TONE.ok,
+    Planerad: TONE.info,
+    Pausad: TONE.warn,
+    Avslutad: TONE.muted,
   }
   return (
     <span className={`${flatTag} ${styles[status]}`}>
@@ -214,10 +228,10 @@ export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
 
 export function TransportStatusBadge({ status }: { status: TransportStatus }) {
   const styles: Record<TransportStatus, string> = {
-    Planerad: 'bg-[#ECEEEB] text-[#374151]',
-    Lastad: 'bg-[#FEF3C7] text-[#92400E]',
-    UnderTransport: 'bg-[#E6F0FA] text-[#1E40AF]',
-    Levererad: 'bg-[#DCFCE7] text-[#166534]',
+    Planerad: TONE.neutral,
+    Lastad: TONE.warn,
+    UnderTransport: TONE.info,
+    Levererad: TONE.ok,
   }
   return (
     <span
@@ -231,11 +245,11 @@ export function TransportStatusBadge({ status }: { status: TransportStatus }) {
 
 export function StockMovementBadge({ type }: { type: StockMovementType }) {
   const styles: Record<StockMovementType, string> = {
-    Inleverans: 'bg-[#DCFCE7] text-[#166534]',
-    Reservation: 'bg-[#FEF3C7] text-[#92400E]',
-    Uttag: 'bg-[#ECEEEB] text-[#1F2937]',
-    Retur: 'bg-[#E6F0FA] text-[#1E40AF]',
-    Justering: 'bg-[#ECEEEB] text-[#4B5563]',
+    Inleverans: TONE.ok,
+    Reservation: TONE.warn,
+    Uttag: TONE.neutral,
+    Retur: TONE.info,
+    Justering: TONE.muted,
   }
   return (
     <span className={`${flatTag} ${styles[type]}`}>
@@ -250,10 +264,10 @@ export function AccessoryRuleTypeBadge({
   ruleType: AccessoryRuleType
 }) {
   const styles: Record<AccessoryRuleType, string> = {
-    ObligatorisktTillbehör: 'bg-[#E6F4EE] text-[#134E4A]',
-    RekommenderatTillbehör: 'bg-[#ECEEEB] text-[#374151]',
-    Inkompatibel: 'bg-[#FEE2E2] text-[#991B1B]',
-    Skyddsutrustning: 'bg-[#FEF3C7] text-[#92400E]',
+    ObligatorisktTillbehör: TONE.strong,
+    RekommenderatTillbehör: TONE.neutral,
+    Inkompatibel: TONE.stop,
+    Skyddsutrustning: TONE.warn,
   }
   return (
     <span className={`${flatTag} ${styles[ruleType]}`}>
@@ -268,9 +282,9 @@ export function IntegrationSyncStatusBadge({
   status: IntegrationSyncStatus
 }) {
   const styles: Record<IntegrationSyncStatus, string> = {
-    Synkad: 'bg-[#E6F4EE] text-[#134E4A]',
-    Köad: 'bg-[#FEF3C7] text-[#92400E]',
-    Misslyckad: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
+    Synkad: TONE.ok,
+    Köad: TONE.warn,
+    Misslyckad: TONE.stop,
   }
   return (
     <span className={`${flatTag} ${styles[status]}`}>
@@ -285,9 +299,9 @@ export function IntegrationHealthBadge({
   status: IntegrationHealthStatus
 }) {
   const styles: Record<IntegrationHealthStatus, string> = {
-    Aktiv: 'bg-[#E6F4EE] text-[#134E4A]',
-    Störning: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
-    'Ej konfigurerad': 'bg-[#ECEEEB] text-[#4B5563]',
+    Aktiv: TONE.ok,
+    Störning: TONE.stop,
+    'Ej konfigurerad': TONE.muted,
   }
   return <span className={`${flatTag} ${styles[status]}`}>{status}</span>
 }

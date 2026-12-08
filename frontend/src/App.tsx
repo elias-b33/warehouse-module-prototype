@@ -233,14 +233,14 @@ function ByggKmaShell() {
   )
 
   return (
-    <div className="flex min-h-screen bg-[#F3F4F2] text-[#111827]">
+    <div className="flex min-h-screen bg-canvas text-ink">
       <a
         href="#main-content"
         onClick={(e) => {
           e.preventDefault()
           mainRef.current?.focus()
         }}
-        className="sr-only z-[60] rounded-[5px] bg-[#134E4A] px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-[60] rounded-xs bg-brand px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Hoppa till innehållet
       </a>
@@ -272,19 +272,19 @@ function ByggKmaShell() {
         {apiHealthy === false && (
           <div
             role="alert"
-            className="no-print border-b border-[#E5B8B8] bg-[#FEF2F2] px-5 py-2.5 text-[#7F1D1D] lg:px-7"
+            className="no-print border-b border-danger-line bg-danger-soft px-5 py-2.5 text-danger-ink lg:px-7"
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex min-w-0 items-start gap-2.5">
-                <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                 <div className="min-w-0 text-xs">
                   <p className="font-semibold">
                     Ingen kontakt med servern – ändringar kan inte sparas just nu.
                   </p>
-                  <p className="mt-0.5 text-[#991B1B]">
+                  <p className="mt-0.5 text-danger-strong">
                     Vi försöker igen automatiskt var tionde sekund. Det du ser
                     kan vara inaktuellt.{' '}
-                    <span className="text-[#B91C1C]/80">
+                    <span className="text-danger/80">
                       (Tekniskt: backend-API:t svarar inte på port 5055.)
                     </span>
                   </p>
@@ -293,7 +293,7 @@ function ByggKmaShell() {
               <button
                 type="button"
                 onClick={handleTriggerRefresh}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#E5B8B8] bg-white px-3 text-xs font-medium text-[#991B1B] hover:bg-[#FEE2E2]/50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xs border border-danger-line bg-white px-3 text-xs font-medium text-danger-strong hover:bg-danger-tint/50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                 Försök nu

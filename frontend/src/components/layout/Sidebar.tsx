@@ -11,6 +11,7 @@ import {
 import { useRef, type ComponentType } from 'react'
 import { OPERATOR_PROFILES, pluralizeSv, type OperatorProfile } from '../../lib/format'
 import type { AppPage, SidebarBadges } from '../../types/navigation'
+import { BrandMark } from '../ui/BrandMark'
 import { useDialogBehavior } from '../ui/useDialogBehavior'
 
 interface NavBadge {
@@ -41,9 +42,9 @@ interface SidebarProps {
 }
 
 const BADGE_TONE: Record<NavBadge['tone'], string> = {
-  critical: 'bg-[#FEE2E2] text-[#991B1B]',
-  warning: 'bg-[#FEF3C7] text-[#92400E]',
-  neutral: 'bg-[#E5E8E5] text-[#374151]',
+  critical: 'bg-danger text-white',
+  warning: 'bg-warn-soft text-warn-ink',
+  neutral: 'bg-paper-3 text-ink-2',
 }
 
 export function Sidebar({
@@ -173,25 +174,23 @@ export function Sidebar({
           }}
           aria-current={isActive ? 'page' : undefined}
           title={item.badge ? `${item.hint}\n${item.badge.description}` : item.hint}
-          className={`group flex min-h-9 w-full items-center justify-between rounded-r-[5px] border-l-[3px] py-2 pr-2.5 pl-3 text-[13px] transition-colors ${
+          className={`group flex min-h-9 w-full items-center justify-between rounded-xs px-2.5 py-2 text-sm transition-colors ${
             isActive
-              ? 'border-[#134E4A] bg-[#134E4A]/[0.08] font-semibold text-[#0F3F3C]'
-              : 'border-transparent font-normal text-[#374151] hover:bg-[#ECEDEA] hover:text-[#111827]'
+              ? 'bg-marker font-semibold text-ink'
+              : 'font-normal text-ink-2 hover:bg-paper-3 hover:text-ink'
           }`}
         >
           <span className="flex min-w-0 items-center gap-2.5">
             <Icon
               className={`h-4 w-4 shrink-0 ${
-                isActive
-                  ? 'text-[#134E4A]'
-                  : 'text-[#6B7280] group-hover:text-[#374151]'
+                isActive ? 'text-ink' : 'text-ink-4 group-hover:text-ink-2'
               }`}
             />
             <span className="truncate">{item.label}</span>
           </span>
           {item.badge && (
             <span
-              className={`ml-2 inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${BADGE_TONE[item.badge.tone]}`}
+              className={`ml-2 inline-flex min-w-5 shrink-0 items-center justify-center rounded-xs px-1.5 py-px text-xs font-semibold tabular-nums ${BADGE_TONE[item.badge.tone]}`}
             >
               <span aria-hidden="true">{item.badge.count}</span>
               <span className="sr-only">: {item.badge.description}</span>
@@ -203,20 +202,13 @@ export function Sidebar({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#F7F8F7] text-[#111827]">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#D9DDD9] px-4">
+    <div className="flex h-full flex-col bg-paper text-ink">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink px-4">
         <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="h-5 w-[3px] shrink-0 rounded-[1px] bg-[#134E4A]"
-          />
+          <BrandMark className="h-7 w-7 shrink-0" />
           <div className="min-w-0 leading-none">
-            <span className="text-[15px] font-semibold tracking-tight text-[#111827]">
-              ByggKMA
-            </span>
-            <span className="ml-2 text-[11px] font-normal text-[#4B5563]">
-              KMA &amp; Lager
-            </span>
+            <span className="block text-base font-bold text-ink">ByggKMA</span>
+            <span className="mt-0.5 block text-xs text-ink-3">KMA, lager &amp; logistik</span>
           </div>
         </div>
         <button
@@ -224,16 +216,16 @@ export function Sidebar({
           onClick={onCloseMobile}
           aria-label="Stäng menyn"
           data-dialog-close
-          className="inline-flex h-8 w-8 items-center justify-center rounded-[5px] text-[#4B5563] hover:bg-[#E5E8E5] hover:text-[#111827] lg:hidden"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink-3 hover:bg-paper-3 hover:text-ink lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <nav aria-label="Huvudmeny" className="flex-1 space-y-5 overflow-y-auto py-4 pr-2.5">
+      <nav aria-label="Huvudmeny" className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
         {sections.map((section) => (
           <div key={section.title}>
-            <p className="mb-1.5 pl-4 text-[10.5px] font-semibold tracking-wider text-[#4B5563] uppercase">
+            <p className="mb-1 px-2.5 text-xs font-semibold text-ink-4">
               {section.title}
             </p>
             <ul className="space-y-0.5">{section.items.map(renderNavItem)}</ul>
@@ -241,10 +233,10 @@ export function Sidebar({
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-[#D9DDD9] px-3.5 py-3">
+      <div className="shrink-0 border-t border-line px-3.5 py-3">
         <label
           htmlFor="byggkma-operator"
-          className="block text-[11px] font-medium text-[#4B5563]"
+          className="block text-xs font-medium text-ink-3"
         >
           Du arbetar som
         </label>
@@ -258,7 +250,7 @@ export function Sidebar({
             )
             if (match) onChangeOperator(match)
           }}
-          className="mt-1 h-8 w-full cursor-pointer rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-medium text-[#111827] focus:border-[#134E4A] focus:outline-none"
+          className="mt-1 h-8 w-full cursor-pointer rounded-xs border border-line-strong bg-white px-2.5 text-xs font-medium text-ink focus:border-ink focus:outline-none"
         >
           {OPERATOR_PROFILES.map((profile) => (
             <option key={profile.name} value={profile.name}>
@@ -266,34 +258,34 @@ export function Sidebar({
             </option>
           ))}
         </select>
-        <p className="mt-1 truncate text-[11px] font-medium text-[#374151]">
+        <p className="mt-1 truncate text-xs font-medium text-ink-2">
           {operator.role}
         </p>
         <p
           id="byggkma-operator-hint"
-          className="mt-0.5 text-[11px] leading-snug text-[#6B7280]"
+          className="mt-0.5 text-xs leading-snug text-ink-4"
         >
           Demoläge: byt person för att prova olika roller. Namnet sparas på
           ändringar du gör.
         </p>
 
         <div
-          className="mt-2.5 flex items-center justify-between border-t border-[#E5E8E5] pt-2 text-[11px]"
+          className="mt-2.5 flex items-center justify-between border-t border-line-soft pt-2 text-xs"
           role="status"
         >
-          <span className="text-[#4B5563]">Server</span>
+          <span className="text-ink-3">Server</span>
           {apiHealthy === true ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#134E4A]">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ok-dot" />
               Ansluten
             </span>
           ) : apiHealthy === false ? (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#B91C1C]">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-danger">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-danger" />
               Ingen kontakt
             </span>
           ) : (
-            <span className="text-[#6B7280]">Ansluter…</span>
+            <span className="text-ink-4">Ansluter…</span>
           )}
         </div>
       </div>
@@ -302,14 +294,14 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="no-print hidden w-[232px] shrink-0 border-r border-[#D9DDD9] bg-[#F7F8F7] lg:block">
+      <aside className="no-print hidden w-[232px] shrink-0 border-r border-line bg-paper lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#111827]/35"
+            className="fixed inset-0 bg-ink/35"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

@@ -70,7 +70,7 @@ export function InfoTip({
             setPinned(false)
           }
         }}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#6B7280] transition-colors hover:text-[#134E4A]"
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-4 transition-colors hover:text-ink"
       >
         <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -78,7 +78,7 @@ export function InfoTip({
         <span
           id={tipId}
           role="tooltip"
-          className={`absolute top-full z-50 mt-1.5 w-64 max-w-[80vw] rounded-[6px] border border-[#CFD5D2] bg-white px-3 py-2 text-left text-[12px] leading-relaxed font-normal tracking-normal whitespace-normal normal-case text-[#374151] shadow-lg ${position}`}
+          className={`absolute top-full z-50 mt-1.5 w-64 max-w-[80vw] rounded-xs border border-line-strong bg-white px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal whitespace-normal normal-case text-ink-2 shadow-lg ${position}`}
         >
           {children}
         </span>
