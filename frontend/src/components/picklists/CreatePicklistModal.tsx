@@ -1,5 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Loader2, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Drawer } from '../ui/Drawer'
 import { useToast } from '../ui/ToastProvider'
 import { api } from '../../lib/api'
@@ -17,66 +17,79 @@ import type {
   PicklistDetailDto,
   ProjectListItemDto,
 } from '../../types/api'
+import { btnPrimary, btnSecondary, focusRing, inputBase } from './picklistStyles'
 
 interface DraftLine {
   articleId: number
   requestedQuantity: number
-  notes: string
 }
 
 interface CreatePicklistModalProps {
-  open: boolean
+  /** Render only while open — the form starts fresh every time. */
   onClose: () => void
   projects: ProjectListItemDto[]
   articles: ArticleDto[]
   operatorName: string
+  /** Preselect this project (e.g. when opened from a project page) */
+  initialProjectId?: number
   onCreated: (created: PicklistDetailDto) => void
 }
 
 export function CreatePicklistModal({
-  open,
   onClose,
   projects,
   articles,
   operatorName,
+  initialProjectId,
   onCreated,
 }: CreatePicklistModalProps) {
   const toast = useToast()
 
-  const [projectId, setProjectId] = useState<number>(projects[0]?.id ?? 0)
+  // null = "not chosen yet" → falls back to the preselected/first project once projects are loaded
+  const [chosenProjectId, setChosenProjectId] = useState<number | null>(null)
   const [title, setTitle] = useState('')
   const [neededByDate, setNeededByDate] = useState(toDateInputValue())
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([])
-  const [selectedArticleId, setSelectedArticleId] = useState<number>(0)
-  const [selectedQty, setSelectedQty] = useState<string>('10')
+  const [chosenArticleId, setChosenArticleId] = useState<number | null>(null)
+  const [selectedQty, setSelectedQty] = useState<string>('1')
   const [submitting, setSubmitting] = useState(false)
+  const [triedSubmit, setTriedSubmit] = useState(false)
 
   const activeArticles = useMemo(
-    () => articles.filter((a) => a.isActive),
+    () =>
+      articles
+        .filter((a) => a.isActive)
+        .sort((a, b) => a.category.localeCompare(b.category, 'sv') || a.name.localeCompare(b.name, 'sv')),
     [articles],
   )
 
-  useEffect(() => {
-    if (!open) return
-    if (projects.length > 0 && !projects.some((p) => p.id === projectId)) {
-      setProjectId(projects[0].id)
+  const articlesByCategory = useMemo(() => {
+    const groups = new Map<string, ArticleDto[]>()
+    for (const a of activeArticles) {
+      const list = groups.get(a.category) ?? []
+      list.push(a)
+      groups.set(a.category, list)
     }
-    if (activeArticles.length > 0 && selectedArticleId === 0) {
-      setSelectedArticleId(activeArticles[0].id)
-    }
-  }, [open, projects, projectId, activeArticles, selectedArticleId])
+    return [...groups.entries()]
+  }, [activeArticles])
 
-  const selectedProject = useMemo(
-    () => projects.find((p) => p.id === projectId) ?? null,
-    [projects, projectId],
-  )
+  const projectId =
+    chosenProjectId ??
+    (initialProjectId !== undefined && projects.some((p) => p.id === initialProjectId)
+      ? initialProjectId
+      : (projects[0]?.id ?? 0))
+  const selectedArticleId = chosenArticleId ?? activeArticles[0]?.id ?? 0
+
+  const selectedProject = projects.find((p) => p.id === projectId) ?? null
 
   const articleById = useMemo(() => {
     const map = new Map<number, ArticleDto>()
     for (const a of activeArticles) map.set(a.id, a)
     return map
   }, [activeArticles])
+
+  const selectedArticle = articleById.get(selectedArticleId) ?? null
 
   const totals = useMemo(() => {
     let cost = 0
@@ -90,28 +103,30 @@ export function CreatePicklistModal({
     return { cost, weight }
   }, [lines, articleById])
 
+  const qtyNumber = Number(selectedQty)
+  const qtyValid = Number.isFinite(qtyNumber) && qtyNumber > 0
+  const titleMissing = !title.trim()
+
   const handleAddLine = () => {
-    const qty = Number(selectedQty)
-    if (!selectedArticleId || !Number.isFinite(qty) || qty <= 0) return
+    if (!selectedArticleId || !qtyValid) return
     setLines((prev) => {
       const existing = prev.find((l) => l.articleId === selectedArticleId)
       if (existing) {
         return prev.map((l) =>
           l.articleId === selectedArticleId
-            ? { ...l, requestedQuantity: l.requestedQuantity + qty }
+            ? { ...l, requestedQuantity: l.requestedQuantity + qtyNumber }
             : l,
         )
       }
-      return [
-        ...prev,
-        { articleId: selectedArticleId, requestedQuantity: qty, notes: '' },
-      ]
+      return [...prev, { articleId: selectedArticleId, requestedQuantity: qtyNumber }]
     })
+    setSelectedQty('1')
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!projectId || !title.trim()) return
+    setTriedSubmit(true)
+    if (!projectId || titleMissing) return
     setSubmitting(true)
     try {
       const isoDate = new Date(`${neededByDate}T06:00:00Z`).toISOString()
@@ -124,246 +139,270 @@ export function CreatePicklistModal({
         items: lines.map((l) => ({
           articleId: l.articleId,
           requestedQuantity: l.requestedQuantity,
-          notes: l.notes.trim() || null,
+          notes: null,
         })),
       })
       toast.success(
         `Plocklista ${created.picklistNumber} skapad`,
-        `Klar för granskning (${pluralizeSv(created.items.length, 'rad', 'rader')}).`,
+        created.items.length > 0
+          ? `${pluralizeSv(created.items.length, 'rad', 'rader')}. Nästa steg: kontrollera listan.`
+          : 'Lägg till material på listan för att komma igång.',
       )
-      setTitle('')
-      setNotes('')
-      setLines([])
       onCreated(created)
       onClose()
     } catch (err) {
-      toast.error('Kunde inte skapa plocklista', getErrorMessage(err))
+      toast.error('Plocklistan kunde inte skapas', getErrorMessage(err))
     } finally {
       setSubmitting(false)
     }
   }
 
+  const labelCls = 'block text-xs font-medium text-[#374151]'
+
   return (
     <Drawer
-      open={open}
-      onClose={onClose}
+      open
+      onClose={submitting ? () => undefined : onClose}
       title="Ny plocklista"
-      subtitle="Koppla materialbeställning till projekt och lägg till initiala rader"
+      subtitle="Beställ material från lagret till ett projekt"
       size="xl"
       footer={
-        <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-[5px] border border-[#CFD5D2] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F2]"
-          >
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+          <button type="button" onClick={onClose} disabled={submitting} className={btnSecondary}>
             Avbryt
           </button>
           <button
             type="submit"
             form="create-picklist-form"
-            disabled={submitting || !projectId || !title.trim()}
-            className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#134E4A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#0F3F3C] disabled:opacity-50"
+            disabled={submitting || !projectId}
+            className={btnPrimary}
           >
-            <Plus className="h-3.5 w-3.5" />
+            {submitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
             {submitting ? 'Skapar…' : 'Skapa plocklista'}
           </button>
-        </>
+        </div>
       }
     >
       <form
         id="create-picklist-form"
+        noValidate
         onSubmit={(e) => void handleSubmit(e)}
         className="space-y-5"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-[#374151]">
-              Byggprojekt *
+            <label htmlFor="create-project" className={labelCls}>
+              Projekt *
             </label>
-            <select
-              required
-              value={projectId}
-              onChange={(e) => setProjectId(Number(e.target.value))}
-              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name} (
-                  {ENVIRONMENT_TYPE_LABELS[p.environmentType]})
-                </option>
-              ))}
-            </select>
-            {selectedProject && (
-              <p className="mt-1.5 text-[11px] text-[#6B7280]">
-                KMA-krav: {selectedProject.kmaRequirements}
+            {projects.length === 0 ? (
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-[#4B5563]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Hämtar projekt…
+              </p>
+            ) : (
+              <select
+                id="create-project"
+                required
+                value={projectId}
+                onChange={(e) => setChosenProjectId(Number(e.target.value))}
+                className={`mt-1 h-9 w-full px-2.5 ${inputBase}`}
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name} ({ENVIRONMENT_TYPE_LABELS[p.environmentType]})
+                  </option>
+                ))}
+              </select>
+            )}
+            {selectedProject?.kmaRequirements && (
+              <p className="mt-1.5 text-[11px] text-[#4B5563]">
+                <span className="font-medium">Projektets KMA-krav:</span>{' '}
+                {selectedProject.kmaRequirements}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#374151]">
-              Önskat leveransdatum *
+            <label htmlFor="create-date" className={labelCls}>
+              Behövs på plats *
             </label>
             <input
+              id="create-date"
               type="date"
               required
               value={neededByDate}
               onChange={(e) => setNeededByDate(e.target.value)}
-              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-2.5 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
+              className={`mt-1 h-9 w-full px-2.5 ${inputBase}`}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-[#374151]">
-              Benämning / Etapp *
+            <label htmlFor="create-title" className={labelCls}>
+              Vad gäller beställningen? *
             </label>
             <input
+              id="create-title"
               type="text"
               required
               value={title}
+              aria-invalid={triedSubmit && titleMissing}
+              aria-describedby={triedSubmit && titleMissing ? 'create-title-err' : undefined}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="t.ex. Innerväggar plan 3 eller Markrör etapp 2"
-              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
+              placeholder="t.ex. Innerväggar plan 3"
+              className={`mt-1 h-9 w-full px-3 ${inputBase} ${
+                triedSubmit && titleMissing ? 'border-[#B91C1C]' : ''
+              }`}
             />
+            {triedSubmit && titleMissing && (
+              <p id="create-title-err" className="mt-1 text-[11px] font-medium text-[#B91C1C]">
+                Skriv en kort beskrivning så att lagret vet vad listan gäller.
+              </p>
+            )}
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#374151]">
-              Leveransnotering (valfritt)
+            <label htmlFor="create-notes" className={labelCls}>
+              Leveransinstruktion (valfritt)
             </label>
             <input
+              id="create-notes"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="t.ex. Lossas vid norra grinden före kl 07:00"
-              className="mt-1 w-full rounded-[5px] border border-[#CFD5D2] px-3 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
+              placeholder="t.ex. Lossas vid norra grinden före kl 07"
+              className={`mt-1 h-9 w-full px-3 ${inputBase}`}
             />
           </div>
         </div>
 
-        <div className="border-t border-[#E5E8E5] pt-4">
-          <p className="text-xs font-semibold text-[#111827]">
-            Initiala artikelrader
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#6B7280]">
-            Fler artiklar kan läggas till eller justeras efter att plocklistan
-            skapats.
+        <fieldset className="border-t border-[#E5E8E5] pt-4">
+          <legend className="text-xs font-semibold text-[#111827]">
+            Material (valfritt nu)
+          </legend>
+          <p className="mt-0.5 text-[11px] text-[#4B5563]">
+            Du kan också lägga till och ändra material efter att listan skapats.
           </p>
 
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="create-article" className="sr-only">
+              Artikel
+            </label>
             <select
+              id="create-article"
               value={selectedArticleId}
-              onChange={(e) => setSelectedArticleId(Number(e.target.value))}
-              className="min-w-0 flex-1 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#134E4A] focus:outline-none"
+              onChange={(e) => setChosenArticleId(Number(e.target.value))}
+              className={`h-9 min-w-0 flex-1 px-2.5 ${inputBase}`}
             >
-              {activeArticles.map((a) => (
-                <option key={a.id} value={a.id}>
-                  [{a.sku}] {a.name} — Ledigt:{' '}
-                  {formatNumber(a.availableQuantity)} {a.unit} ·{' '}
-                  {formatSek(a.unitPriceSek)} · Hylla {a.shelfLocation}
-                </option>
+              {articlesByCategory.map(([category, list]) => (
+                <optgroup key={category} label={category}>
+                  {list.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.sku}) — {formatNumber(a.availableQuantity)} {a.unit} ledigt
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
-            <input
-              type="number"
-              min="0.1"
-              step="any"
-              value={selectedQty}
-              onChange={(e) => setSelectedQty(e.target.value)}
-              className="w-24 rounded-[5px] border border-[#CFD5D2] bg-white px-2.5 py-2 text-xs text-[#111827] tabular-nums focus:border-[#134E4A] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleAddLine}
-              className="inline-flex items-center justify-center gap-1 rounded-[5px] border border-[#CFD5D2] bg-white px-3 py-2 text-xs font-medium whitespace-nowrap text-[#1F2937] hover:bg-[#F3F4F2]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Lägg till
-            </button>
+            <div className="flex items-center gap-2">
+              <label htmlFor="create-qty" className="sr-only">
+                Antal
+              </label>
+              <input
+                id="create-qty"
+                type="number"
+                min="0.01"
+                step="any"
+                value={selectedQty}
+                onChange={(e) => setSelectedQty(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddLine()
+                  }
+                }}
+                className={`h-9 w-20 px-2.5 text-right tabular-nums ${inputBase}`}
+              />
+              <span className="w-8 text-xs text-[#4B5563]">{selectedArticle?.unit ?? 'st'}</span>
+              <button
+                type="button"
+                onClick={handleAddLine}
+                disabled={!qtyValid || !selectedArticleId}
+                className={btnSecondary}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Lägg till
+              </button>
+            </div>
           </div>
+          {selectedArticle && (
+            <p className="mt-1.5 text-[11px] text-[#4B5563] tabular-nums">
+              Hylla {selectedArticle.shelfLocation} · {formatSek(selectedArticle.unitPriceSek)}/
+              {selectedArticle.unit} · {formatNumber(selectedArticle.availableQuantity)}{' '}
+              {selectedArticle.unit} ledigt i lager
+            </p>
+          )}
 
           {lines.length > 0 && (
             <div className="mt-3 overflow-hidden rounded-[5px] border border-[#D9DDD9]">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#D9DDD9] bg-[#F7F8F7] text-[11px] font-semibold text-[#4B5563]">
-                  <tr>
-                    <th className="px-3 py-2">Artikel</th>
-                    <th className="px-3 py-2 text-right whitespace-nowrap">
-                      Antal
-                    </th>
-                    <th className="px-3 py-2 text-right whitespace-nowrap">
-                      Vikt
-                    </th>
-                    <th className="px-3 py-2 text-right whitespace-nowrap">
-                      Summa
-                    </th>
-                    <th className="w-8 px-2 py-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8EBE8]">
-                  {lines.map((line) => {
-                    const art = articleById.get(line.articleId)
-                    if (!art) return null
-                    return (
-                      <tr key={line.articleId}>
-                        <td className="px-3 py-2">
-                          <span className="font-mono text-[11.5px] text-[#4B5563]">
-                            {art.sku}
-                          </span>{' '}
-                          <span className="font-medium text-[#111827]">
-                            {art.name}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                          {formatNumber(line.requestedQuantity)} {art.unit}
-                        </td>
-                        <td className="px-3 py-2 text-right whitespace-nowrap text-[#4B5563] tabular-nums">
+              <ul className="divide-y divide-[#E8EBE8]">
+                {lines.map((line) => {
+                  const art = articleById.get(line.articleId)
+                  if (!art) return null
+                  const short = line.requestedQuantity > art.availableQuantity
+                  return (
+                    <li
+                      key={line.articleId}
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#111827]">{art.name}</p>
+                        <p className="text-[11px] text-[#4B5563] tabular-nums">
+                          <span className="font-mono">{art.sku}</span> ·{' '}
                           {formatWeight(art.weightKg * line.requestedQuantity)}
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium whitespace-nowrap text-[#111827] tabular-nums">
+                          {short && (
+                            <span className="font-medium text-[#B45309]">
+                              {' '}
+                              · bara {formatNumber(art.availableQuantity)} {art.unit} ledigt
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                        <span className="font-medium">
+                          {formatNumber(line.requestedQuantity)} {art.unit}
+                        </span>
+                        <span className="hidden w-20 text-right text-[#111827] sm:inline">
                           {formatSek(art.unitPriceSek * line.requestedQuantity)}
-                        </td>
-                        <td className="px-2 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLines((prev) =>
-                                prev.filter(
-                                  (l) => l.articleId !== line.articleId,
-                                ),
-                              )
-                            }
-                            className="rounded p-1 text-[#9CA3AF] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              <div className="flex items-center justify-between border-t border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2 text-xs tabular-nums">
-                <span className="text-[#6B7280]">
-                  {pluralizeSv(lines.length, 'rad', 'rader')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLines((prev) => prev.filter((l) => l.articleId !== line.articleId))
+                          }
+                          aria-label={`Ta bort ${art.name}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded text-[#6B7280] hover:bg-[#FEF2F2] hover:text-[#B91C1C] ${focusRing}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D9DDD9] bg-[#F7F8F7] px-3 py-2 text-xs tabular-nums">
+                <span className="text-[#4B5563]">{pluralizeSv(lines.length, 'rad', 'rader')}</span>
+                <span className="text-[#374151]">
+                  {formatWeight(totals.weight)} ·{' '}
+                  <strong className="text-[#111827]">{formatSek(totals.cost)}</strong>
                 </span>
-                <div className="flex items-center gap-4">
-                  <span className="text-[#4B5563]">
-                    Vikt:{' '}
-                    <strong className="text-[#111827]">
-                      {formatWeight(totals.weight)}
-                    </strong>
-                  </span>
-                  <span className="font-semibold text-[#111827]">
-                    Totalt: {formatSek(totals.cost)}
-                  </span>
-                </div>
               </div>
             </div>
           )}
-        </div>
+        </fieldset>
       </form>
     </Drawer>
   )

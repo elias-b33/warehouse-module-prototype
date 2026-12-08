@@ -164,6 +164,10 @@ public class DeterministicPicklistAnalyzer
         // ---------------------------------------------------------------------
         // 3. Evaluate AccessoryRules (Obligatoriskt, Rekommenderat, Skyddsutrustning)
         // ---------------------------------------------------------------------
+        // Several rows can require the same accessory (e.g. two pipe rows that both need
+        // support sleeves). Aggregate the requirement per accessory so the suggested quantity
+        // covers ALL source rows instead of only the first one evaluated.
+        var accessoryRequirements = new Dictionary<int, AccessoryRequirement>();
         foreach (var item in items)
         {
             var rules = activeRules
@@ -185,43 +189,67 @@ public class DeterministicPicklistAnalyzer
                 }
 
                 var neededQty = Math.Max(rule.MinQuantity, Math.Ceiling(item.RequestedQuantity * rule.QuantityRatio));
-                var hasRequired = itemByArticleId.TryGetValue(requiredArticle.Id, out var existingRequired);
-
-                var (severity, category, titlePrefix) = rule.RuleType switch
+                if (!accessoryRequirements.TryGetValue(requiredArticle.Id, out var requirement))
                 {
-                    AccessoryRuleType.ObligatorisktTillbehör => (FindingSeverity.Kritisk, FindingCategory.SaknatTillbehör, "Saknat obligatoriskt tillbehör"),
-                    AccessoryRuleType.Skyddsutrustning => (FindingSeverity.Kritisk, FindingCategory.KmaSäkerhet, "Saknad obligatorisk skyddsutrustning (PPE)"),
-                    _ => (FindingSeverity.Förslag, FindingCategory.SaknatTillbehör, "Rekommenderat tillbehör saknas")
-                };
-
-                if (!hasRequired)
-                {
-                    var explanation = $"{item.Article!.Name} ({item.RequestedQuantity:0.##} {item.Article.Unit}) kräver {neededQty:0.##} {requiredArticle.Unit} av {requiredArticle.Name}. {rule.Description}";
-                    AddCandidate(new AiFindingCandidate(
-                        severity,
-                        category,
-                        FindingSource.Regelmotor,
-                        $"{titlePrefix}: {requiredArticle.Name}",
-                        explanation,
-                        SuggestedActionType.ADD_ARTICLE,
-                        requiredArticle.Id,
-                        null,
-                        neededQty,
-                        rule.RuleType == AccessoryRuleType.RekommenderatTillbehör ? 0.88m : 0.98m));
+                    requirement = new AccessoryRequirement(requiredArticle);
+                    accessoryRequirements[requiredArticle.Id] = requirement;
                 }
-                else if (existingRequired!.RequestedQuantity < neededQty &&
-                         rule.RuleType is AccessoryRuleType.ObligatorisktTillbehör or AccessoryRuleType.Skyddsutrustning)
+
+                requirement.Add(item, rule, neededQty);
+            }
+        }
+
+        foreach (var requirement in accessoryRequirements.Values)
+        {
+            var requiredArticle = requirement.RequiredArticle;
+            var neededQty = requirement.TotalNeeded;
+            var strongestType = requirement.StrongestRuleType;
+            var hasRequired = itemByArticleId.TryGetValue(requiredArticle.Id, out var existingRequired);
+
+            var (severity, category, titlePrefix) = strongestType switch
+            {
+                AccessoryRuleType.ObligatorisktTillbehör => (FindingSeverity.Kritisk, FindingCategory.SaknatTillbehör, "Saknat obligatoriskt tillbehör"),
+                AccessoryRuleType.Skyddsutrustning => (FindingSeverity.Kritisk, FindingCategory.KmaSäkerhet, "Saknad obligatorisk skyddsutrustning (PPE)"),
+                _ => (FindingSeverity.Förslag, FindingCategory.SaknatTillbehör, "Rekommenderat tillbehör saknas")
+            };
+
+            var sourcesText = string.Join(
+                " + ",
+                requirement.Sources.Select(s => $"{s.Item.Article!.Name} ({s.Item.RequestedQuantity:0.##} {s.Item.Article.Unit})"));
+            var descriptions = string.Join(
+                " ",
+                requirement.Sources.Select(s => s.Rule.Description).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct());
+
+            if (!hasRequired)
+            {
+                AddCandidate(new AiFindingCandidate(
+                    severity,
+                    category,
+                    FindingSource.Regelmotor,
+                    $"{titlePrefix}: {requiredArticle.Name}",
+                    $"{sourcesText} kräver totalt {neededQty:0.##} {requiredArticle.Unit} av {requiredArticle.Name}. {descriptions}".Trim(),
+                    SuggestedActionType.ADD_ARTICLE,
+                    requiredArticle.Id,
+                    null,
+                    neededQty,
+                    strongestType == AccessoryRuleType.RekommenderatTillbehör ? 0.88m : 0.98m));
+            }
+            else
+            {
+                // Only mandatory rules drive a quantity warning when the accessory is already on the list.
+                var mandatoryNeeded = requirement.TotalNeededForMandatory;
+                if (mandatoryNeeded > 0m && existingRequired!.RequestedQuantity < mandatoryNeeded)
                 {
                     AddCandidate(new AiFindingCandidate(
                         FindingSeverity.Varning,
                         category,
                         FindingSource.Regelmotor,
                         $"Låg kvantitet för {requiredArticle.Name}",
-                        $"Plocklistan har {existingRequired.RequestedQuantity:0.##} {requiredArticle.Unit} av {requiredArticle.Name}, men {item.RequestedQuantity:0.##} {item.Article!.Unit} {item.Article.Name} beräknas kräva minst {neededQty:0.##} {requiredArticle.Unit}. {rule.Description}",
+                        $"Plocklistan har {existingRequired.RequestedQuantity:0.##} {requiredArticle.Unit} av {requiredArticle.Name}, men {sourcesText} beräknas kräva minst {mandatoryNeeded:0.##} {requiredArticle.Unit}. {descriptions}".Trim(),
                         SuggestedActionType.ADJUST_QTY,
                         requiredArticle.Id,
                         null,
-                        neededQty,
+                        mandatoryNeeded,
                         0.94m));
                 }
             }
@@ -479,6 +507,63 @@ public class DeterministicPicklistAnalyzer
             string.Equals(a.DimensionMm?.Trim(), targetDimension, StringComparison.OrdinalIgnoreCase) &&
             IsFittingArticle(a));
     }
+
+    /// <summary>Accumulates how much of one accessory the rows on a picklist require.</summary>
+    private sealed class AccessoryRequirement(Article requiredArticle)
+    {
+        private readonly Dictionary<int, AccessorySource> _bySourceItem = new();
+
+        public Article RequiredArticle { get; } = requiredArticle;
+
+        public IReadOnlyCollection<AccessorySource> Sources => _bySourceItem.Values;
+
+        public void Add(PicklistItem sourceItem, AccessoryRule rule, decimal neededQty)
+        {
+            // One source row can carry several rules towards the same accessory: count it once,
+            // using the largest quantity and the strongest rule type.
+            if (_bySourceItem.TryGetValue(sourceItem.ArticleId, out var existing))
+            {
+                var strongerRule = RuleStrength(rule.RuleType) > RuleStrength(existing.Rule.RuleType) ? rule : existing.Rule;
+                _bySourceItem[sourceItem.ArticleId] = existing with
+                {
+                    Rule = strongerRule,
+                    Needed = Math.Max(existing.Needed, neededQty),
+                    MandatoryNeeded = IsMandatory(rule.RuleType)
+                        ? Math.Max(existing.MandatoryNeeded, neededQty)
+                        : existing.MandatoryNeeded
+                };
+                return;
+            }
+
+            _bySourceItem[sourceItem.ArticleId] = new AccessorySource(
+                sourceItem,
+                rule,
+                neededQty,
+                IsMandatory(rule.RuleType) ? neededQty : 0m);
+        }
+
+        public decimal TotalNeeded => _bySourceItem.Values.Sum(s => s.Needed);
+
+        public decimal TotalNeededForMandatory => _bySourceItem.Values.Sum(s => s.MandatoryNeeded);
+
+        public AccessoryRuleType StrongestRuleType => _bySourceItem.Values
+            .Select(s => s.Rule.RuleType)
+            .OrderByDescending(RuleStrength)
+            .First();
+
+        private static bool IsMandatory(AccessoryRuleType type) =>
+            type is AccessoryRuleType.ObligatorisktTillbehör or AccessoryRuleType.Skyddsutrustning;
+
+        private static int RuleStrength(AccessoryRuleType type) => type switch
+        {
+            AccessoryRuleType.Skyddsutrustning => 3,
+            AccessoryRuleType.ObligatorisktTillbehör => 2,
+            AccessoryRuleType.RekommenderatTillbehör => 1,
+            _ => 0
+        };
+    }
+
+    private sealed record AccessorySource(PicklistItem Item, AccessoryRule Rule, decimal Needed, decimal MandatoryNeeded);
 
     private static Article? FindOutdoorAlternative(Article indoorArticle, IReadOnlyList<Article> catalog)
     {

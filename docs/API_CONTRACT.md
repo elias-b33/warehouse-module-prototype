@@ -589,8 +589,10 @@ Hanterar statusövergångar med lager- och integrationssidoveffekter.
   - `Godkänd`: Blockeras med `400 Bad Request` om öppna `Kritisk`-fynd finns (såvida inte `overrideOpenCriticalFindings: true` anges med motivering i `note`). Reserverar saldo (`Reservation` i `StockMovement`).
   - `UnderPlock`: Startar lagerplock.
   - `Packad`: Markerar plockat och packat (sätter `pickedQuantity = requestedQuantity` på rader där `pickedQuantity == 0`).
-  - `Skickad`: Drar uttaget saldo (`Uttag` i `StockMovement`), frisläpper reservation och skapar Outbox-jobb för `Fortnox Ekonomi` (`PicklistDispatched`) samt `KMA-plattform` (`MaterialDeliveredKma`).
-  - `Levererad`: Markerar plocklistan levererad.
+  - `Skickad`: Kräver status `Packad`. Drar uttaget saldo (`Uttag` i `StockMovement`), frisläpper reservation och skapar Outbox-jobb för `Fortnox Ekonomi` (`PicklistDispatched`) samt `KMA-plattform` (`MaterialDeliveredKma`).
+  - `Levererad`: Kräver status `Skickad`. Markerar plocklistan levererad.
+  - Samma målstatus som nuvarande status är en no-op (t.ex. dubbelklick på Godkänn reserverar inte två gånger).
+- **Granskning & radändringar:** `POST /ai-review` kräver status `Utkast`/`AiGranskad` och minst en rad. Om rader läggs till, tas bort eller får ändrat antal efter en granskning sätts `status = Utkast` och `aiReviewStatus = EjGranskad` (granskningen är inaktuell) tills granskningen körs igen. 1-klicksåtgärder från granskningen påverkar inte detta.
 - **Response `200 OK`:** `PicklistDetailDto`
 
 ### `POST /api/picklists/{id}/pick-progress`

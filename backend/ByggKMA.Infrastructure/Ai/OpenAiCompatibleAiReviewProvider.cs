@@ -526,6 +526,7 @@ public partial class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
         AiReviewContext context)
     {
         var validArticleIds = context.ActiveCatalog.Select(a => a.Id).ToHashSet();
+        var picklistArticleIds = context.Picklist.Items.Select(i => i.ArticleId).ToHashSet();
         var results = new List<AiFindingCandidate>();
         var corroborated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -625,6 +626,14 @@ public partial class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
 
             if (actionType == SuggestedActionType.ADJUST_QTY &&
                 (!targetArticleId.HasValue || suggestedQty is not > 0m))
+            {
+                actionType = SuggestedActionType.INFO_ONLY;
+            }
+
+            // Adjusting or replacing a row only makes sense for an article that is actually on the
+            // picklist; otherwise the 1-click action would fail (or silently do nothing) when applied.
+            if (actionType is SuggestedActionType.ADJUST_QTY or SuggestedActionType.REPLACE_ARTICLE &&
+                !picklistArticleIds.Contains(targetArticleId!.Value))
             {
                 actionType = SuggestedActionType.INFO_ONLY;
             }

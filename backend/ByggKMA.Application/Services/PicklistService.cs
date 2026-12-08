@@ -137,6 +137,8 @@ public class PicklistService : IPicklistService
                     throw new NotFoundException($"Artikel med ID {itemReq.ArticleId} hittades inte.");
                 }
 
+                EnsureArticleActive(article);
+
                 var existing = picklist.Items.FirstOrDefault(i => i.ArticleId == article.Id);
                 if (existing is not null)
                 {
@@ -187,6 +189,8 @@ public class PicklistService : IPicklistService
             .FirstOrDefaultAsync(a => a.Id == request.ArticleId, cancellationToken)
             ?? throw new NotFoundException($"Artikel med ID {request.ArticleId} hittades inte.");
 
+        EnsureArticleActive(article);
+
         var existingItem = picklist.Items.FirstOrDefault(i => i.ArticleId == article.Id);
         if (existingItem is not null)
         {
@@ -213,6 +217,7 @@ public class PicklistService : IPicklistService
         }
 
         RecalculateTotals(picklist);
+        MarkReviewOutdated(picklist);
         await _db.SaveChangesAsync(cancellationToken);
 
         return await BuildDetailDtoAsync(picklist, cancellationToken);
@@ -237,6 +242,7 @@ public class PicklistService : IPicklistService
         var item = picklist.Items.FirstOrDefault(i => i.Id == itemId)
             ?? throw new NotFoundException($"Plocklisterad med ID {itemId} hittades inte på {picklist.PicklistNumber}.");
 
+        var quantityChanged = item.RequestedQuantity != request.RequestedQuantity;
         item.RequestedQuantity = request.RequestedQuantity;
         if (request.Notes is not null)
         {
@@ -244,6 +250,11 @@ public class PicklistService : IPicklistService
         }
 
         RecalculateTotals(picklist);
+        if (quantityChanged)
+        {
+            MarkReviewOutdated(picklist);
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
 
         return await BuildDetailDtoAsync(picklist, cancellationToken);
@@ -266,6 +277,7 @@ public class PicklistService : IPicklistService
         _db.PicklistItems.Remove(item);
 
         RecalculateTotals(picklist);
+        MarkReviewOutdated(picklist);
         await _db.SaveChangesAsync(cancellationToken);
 
         return await BuildDetailDtoAsync(picklist, cancellationToken);
@@ -283,6 +295,17 @@ public class PicklistService : IPicklistService
 
         var project = picklist.Project
             ?? throw new NotFoundException($"Projekt för plocklista {picklist.PicklistNumber} hittades inte.");
+
+        if (picklist.Status is not (PicklistStatus.Utkast or PicklistStatus.AiGranskad))
+        {
+            throw new BusinessRuleException(
+                $"Plocklista {picklist.PicklistNumber} är redan godkänd (status '{picklist.Status}'). Granskningen kan bara köras innan listan godkänns.");
+        }
+
+        if (picklist.Items.Count == 0)
+        {
+            throw new BusinessRuleException("Lägg till minst en artikelrad innan plocklistan granskas.");
+        }
 
         var activeRules = await _db.AccessoryRules
             .AsNoTracking()
@@ -578,7 +601,12 @@ public class PicklistService : IPicklistService
                         targetItem.Notes = $"Utbytt via AI 1-klick (ersatte {oldSku})";
                     }
                 }
-                else if (existingReplacement is null)
+                else if (existingReplacement is not null)
+                {
+                    actionSummary = $"{oldSku} fanns inte längre på listan och {replacement.Sku} finns redan — inga rader behövde ändras.";
+                    break;
+                }
+                else
                 {
                     var newItem = new PicklistItem
                     {
@@ -606,7 +634,8 @@ public class PicklistService : IPicklistService
                 }
 
                 var targetItem = picklist.Items.FirstOrDefault(i => i.ArticleId == finding.TargetArticleId.Value)
-                    ?? throw new NotFoundException($"Artikel med ID {finding.TargetArticleId.Value} finns inte längre på plocklistan.");
+                    ?? throw new BusinessRuleException(
+                        $"Artikeln {finding.TargetArticle?.Sku ?? $"#{finding.TargetArticleId.Value}"} finns inte längre på plocklistan. Kör granskningen igen eller avvisa fyndet.");
 
                 targetItem.RequestedQuantity = finding.SuggestedQuantity.Value;
                 targetItem.Notes = $"Kvantitet justerad via AI 1-klick ({finding.Category})";
@@ -803,10 +832,10 @@ public class PicklistService : IPicklistService
 
             case PicklistStatus.Skickad:
             {
-                if (picklist.Status is not (PicklistStatus.Godkänd or PicklistStatus.UnderPlock or PicklistStatus.Packad))
+                if (picklist.Status != PicklistStatus.Packad)
                 {
                     throw new BusinessRuleException(
-                        $"Plocklistan måste vara godkänd/packad innan utleverans (nuvarande status: '{picklist.Status}').");
+                        $"Plocklistan måste vara plockad och markerad som 'Packad' innan den skickas (nuvarande status: '{picklist.Status}').");
                 }
 
                 await DispatchPicklistInternalAsync(picklist, performedBy, request.Note, cancellationToken);
@@ -815,15 +844,10 @@ public class PicklistService : IPicklistService
 
             case PicklistStatus.Levererad:
             {
-                if (picklist.Status is PicklistStatus.Utkast or PicklistStatus.AiGranskad)
-                {
-                    throw new BusinessRuleException(
-                        "Plocklistan måste godkännas och reserveras innan den kan markeras som levererad.");
-                }
-
                 if (picklist.Status != PicklistStatus.Skickad)
                 {
-                    await DispatchPicklistInternalAsync(picklist, performedBy, request.Note, cancellationToken);
+                    throw new BusinessRuleException(
+                        $"Plocklistan måste vara skickad innan leveransen kan bekräftas (nuvarande status: '{picklist.Status}').");
                 }
 
                 picklist.Status = PicklistStatus.Levererad;
@@ -850,20 +874,9 @@ public class PicklistService : IPicklistService
 
         if (picklist.Status is PicklistStatus.Utkast or PicklistStatus.AiGranskad)
         {
-            // Reserve first if transport was booked early in demo flow
-            foreach (var item in picklist.Items)
-            {
-                var article = item.Article!;
-                if (article.AvailableQuantity < item.RequestedQuantity)
-                {
-                    throw new BusinessRuleException(
-                        $"Otillräckligt saldo för {article.Sku} vid leverans av {picklist.PicklistNumber}.");
-                }
-                article.ReservedQuantity += item.RequestedQuantity;
-            }
-
-            picklist.Status = PicklistStatus.Packad;
-            await _db.SaveChangesAsync(cancellationToken);
+            // Never bypass the approval step (critical-finding gate + stock reservation) via a delivery receipt.
+            throw new BusinessRuleException(
+                $"Plocklista {picklist.PicklistNumber} är inte godkänd. Godkänn plocklistan innan leveransen kvitteras.");
         }
 
         if (picklist.Status is PicklistStatus.Godkänd or PicklistStatus.UnderPlock or PicklistStatus.Packad)
@@ -1244,6 +1257,31 @@ public class PicklistService : IPicklistService
         }
     }
 
+    private static void EnsureArticleActive(Article article)
+    {
+        if (!article.IsActive)
+        {
+            throw new BusinessRuleException(
+                $"Artikel {article.Sku} ({article.Name}) är inaktiv och kan inte läggas till på en plocklista.");
+        }
+    }
+
+    /// <summary>
+    /// A manual change to the rows invalidates an earlier review: the list goes back to
+    /// 'Utkast' / 'EjGranskad' so that a new review (or a conscious approval without one) reflects
+    /// what is actually on the list. Handled findings stay in the history; open ones are replaced
+    /// by the next review run.
+    /// </summary>
+    private static void MarkReviewOutdated(Picklist picklist)
+    {
+        if (picklist.Status == PicklistStatus.AiGranskad)
+        {
+            picklist.Status = PicklistStatus.Utkast;
+        }
+
+        picklist.AiReviewStatus = AiReviewStatus.EjGranskad;
+    }
+
     private static void RecalculateTotals(Picklist picklist)
     {
         picklist.TotalWeightKg = Math.Round(
@@ -1256,7 +1294,10 @@ public class PicklistService : IPicklistService
 
     private static void RecalculateAiReviewStatus(Picklist picklist)
     {
-        if (picklist.LastAiReviewedAt is null && picklist.Findings.Count == 0)
+        // Never reviewed, or rows were changed after the last review: stays "not reviewed"
+        // until the review is run again.
+        if (picklist.AiReviewStatus == AiReviewStatus.EjGranskad ||
+            (picklist.LastAiReviewedAt is null && picklist.Findings.Count == 0))
         {
             picklist.AiReviewStatus = AiReviewStatus.EjGranskad;
             return;
