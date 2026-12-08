@@ -42,3 +42,41 @@ public record SimulateIntegrationFailureRequest(
     string? EventType,
     string? ReferenceId,
     string? ErrorMessage);
+
+public record AiPresetDto(
+    string Id,
+    string Label,
+    string ProviderName,
+    string DefaultBaseUrl,
+    string DefaultModel,
+    IReadOnlyList<string> RecommendedModels,
+    bool RequiresApiKey,
+    string DataResidency,
+    string ComplianceNote);
+
+public record AiConfigResponseDto(
+    string PresetId,
+    string ProviderName,
+    string BaseUrl,
+    string Model,
+    bool HasApiKey,
+    bool RequiresApiKey,
+    string DataResidency,
+    int TimeoutSeconds,
+    bool IsLiveLlmEnabled,
+    IReadOnlyList<AiPresetDto> Presets);
+
+public record UpdateAiConfigRequest(
+    string PresetId,
+    string? ProviderName,
+    string? BaseUrl,
+    string? Model,
+    string? ApiKey,
+    bool ClearApiKey = false,
+    int? TimeoutSeconds = null);
+
+public record AiConnectionTestResultDto(
+    bool Success,
+    string Message,
+    long LatencyMs,
+    IReadOnlyList<string> DiscoveredModels);

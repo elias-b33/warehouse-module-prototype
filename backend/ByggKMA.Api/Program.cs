@@ -8,6 +8,7 @@ using ByggKMA.Application.Interfaces;
 using ByggKMA.Infrastructure;
 using ByggKMA.Infrastructure.Ai;
 using ByggKMA.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,6 +36,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.RemoveAll<IAiReviewProvider>();
 builder.Services.AddHttpClient<IAiReviewProvider, OpenAiCompatibleAiReviewProvider>();
 
 var allowedOrigins = builder.Configuration

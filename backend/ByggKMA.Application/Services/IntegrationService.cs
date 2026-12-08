@@ -22,17 +22,20 @@ public class IntegrationService : IIntegrationService
 
     private readonly IByggKmaDbContext _db;
     private readonly IAiReviewProvider _aiReviewProvider;
+    private readonly IAiConfigurationStore _aiConfigStore;
     private readonly ProjectEconomyCalculator _economyCalculator;
     private readonly Dictionary<IntegrationSystemName, IExternalIntegrationAdapter> _adapters;
 
     public IntegrationService(
         IByggKmaDbContext db,
         IAiReviewProvider aiReviewProvider,
+        IAiConfigurationStore aiConfigStore,
         ProjectEconomyCalculator economyCalculator,
         IEnumerable<IExternalIntegrationAdapter> adapters)
     {
         _db = db;
         _aiReviewProvider = aiReviewProvider;
+        _aiConfigStore = aiConfigStore;
         _economyCalculator = economyCalculator;
         _adapters = adapters.ToDictionary(a => a.SystemName);
     }
@@ -334,4 +337,41 @@ public class IntegrationService : IIntegrationService
             payload,
             cancellationToken);
     }
+
+    public AiConfigResponseDto GetAiConfig() => _aiConfigStore.GetPublicConfig();
+
+    public async Task<AiConfigResponseDto> UpdateAiConfigAsync(
+        UpdateAiConfigRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var updated = _aiConfigStore.Update(request);
+
+        var modeSummary = updated.IsLiveLlmEnabled
+            ? $"Live LLM ({updated.ProviderName} / {updated.Model}, {updated.DataResidency})"
+            : "Hybrid Lokal (Deterministisk regelmotor)";
+
+        await LogDirectSyncAsync(
+            IntegrationSystemName.AiTjanst,
+            "AiConfigUpdated",
+            updated.PresetId,
+            new
+            {
+                presetId = updated.PresetId,
+                providerName = updated.ProviderName,
+                baseUrl = updated.BaseUrl,
+                model = updated.Model,
+                hasApiKey = updated.HasApiKey,
+                dataResidency = updated.DataResidency,
+                timeoutSeconds = updated.TimeoutSeconds,
+                isLiveLlmEnabled = updated.IsLiveLlmEnabled
+            },
+            IntegrationSyncStatus.Synkad,
+            $"AI-konfiguration uppdaterad till {modeSummary}.",
+            cancellationToken);
+
+        return updated;
+    }
+
+    public Task<AiConnectionTestResultDto> TestAiConnectionAsync(CancellationToken cancellationToken = default)
+        => _aiReviewProvider.TestConnectionAsync(cancellationToken);
 }

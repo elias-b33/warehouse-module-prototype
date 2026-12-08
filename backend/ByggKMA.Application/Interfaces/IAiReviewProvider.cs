@@ -1,3 +1,4 @@
+using ByggKMA.Application.DTOs;
 using ByggKMA.Domain.Entities;
 using ByggKMA.Domain.Enums;
 
@@ -45,5 +46,8 @@ public interface IAiReviewProvider
 
     Task<AiProviderEvaluationResult> AugmentReviewAsync(
         AiReviewContext context,
+        CancellationToken cancellationToken = default);
+
+    Task<AiConnectionTestResultDto> TestConnectionAsync(
         CancellationToken cancellationToken = default);
 }

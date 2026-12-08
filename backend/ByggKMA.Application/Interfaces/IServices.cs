@@ -199,4 +199,13 @@ public interface IIntegrationService
     Task<IntegrationSyncLogDto> SyncProjectEconomyAsync(
         int projectId,
         CancellationToken cancellationToken = default);
+
+    AiConfigResponseDto GetAiConfig();
+
+    Task<AiConfigResponseDto> UpdateAiConfigAsync(
+        UpdateAiConfigRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<AiConnectionTestResultDto> TestAiConnectionAsync(
+        CancellationToken cancellationToken = default);
 }

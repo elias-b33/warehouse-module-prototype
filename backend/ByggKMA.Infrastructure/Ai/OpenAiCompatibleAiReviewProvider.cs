@@ -1,18 +1,22 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Text.Unicode;
 using ByggKMA.Application.Common;
+using ByggKMA.Application.DTOs;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Application.Services;
 using ByggKMA.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ByggKMA.Infrastructure.Ai;
 
-public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
+public partial class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
 {
     private const string LocalModeLabel = "Hybrid Lokal";
     private const string LiveModeLabel = "Live LLM";
@@ -27,50 +31,68 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
     };
 
     private readonly HttpClient _httpClient;
-    private readonly AiProviderOptions _options;
+    private readonly IAiConfigurationStore _configStore;
     private readonly ILogger<OpenAiCompatibleAiReviewProvider> _logger;
 
+    [ActivatorUtilitiesConstructor]
+    public OpenAiCompatibleAiReviewProvider(
+        HttpClient httpClient,
+        IAiConfigurationStore configStore,
+        ILogger<OpenAiCompatibleAiReviewProvider> logger)
+    {
+        _httpClient = httpClient;
+        _configStore = configStore;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Backwards-compatible constructor for direct unit tests passing <see cref="IOptions{AiProviderOptions}"/>.
+    /// </summary>
     public OpenAiCompatibleAiReviewProvider(
         HttpClient httpClient,
         IOptions<AiProviderOptions> options,
         ILogger<OpenAiCompatibleAiReviewProvider> logger)
+        : this(
+            httpClient,
+            new AiRuntimeConfigurationStore(options.Value, readEnvironmentVariables: false),
+            logger)
     {
-        _httpClient = httpClient;
-        _options = options.Value;
-        _logger = logger;
     }
 
     public AiProviderStatusInfo GetStatus()
     {
-        var configured = _options.IsLiveLlmConfigured;
-        var model = _options.ResolveModel();
-        var baseUrl = _options.ResolveBaseUrl();
+        var config = _configStore.GetSnapshot();
 
-        if (!configured)
+        if (!config.IsLiveLlmEnabled)
         {
+            var reason = config.PresetId == AiRuntimeConfigurationStore.PresetLocalHybrid
+                ? "Kör 100 % lokalt utan extern AI-tjänst. Välj Mistral AI (EU), Ollama (lokal) eller Azure OpenAI under Integrationer för att aktivera Live LLM."
+                : $"{config.ProviderName} vald men saknar {(config.RequiresApiKey && string.IsNullOrWhiteSpace(config.ApiKey) ? "API-nyckel" : "Base URL")} — kör deterministisk hybridmotor som fallback.";
+
             return new AiProviderStatusInfo(
                 LocalModeLabel,
                 LocalProviderName,
                 LocalModelName,
                 false,
-                "Kör 100 % lokalt utan extern API-nyckel. Ange AiProvider:ApiKey (eller miljövariabel AI_API_KEY) för att aktivera Live LLM.",
+                reason,
                 "Lokal hybridmotor (ingen extern nyckel krävs)");
         }
 
+        var chatEndpoint = NormalizeChatCompletionsUrl(config.BaseUrl);
         return new AiProviderStatusInfo(
             LiveModeLabel,
-            $"{_options.Provider} (OpenAI-kompatibel) + Deterministisk Regelmotor",
-            model,
+            $"{config.ProviderName} + Deterministisk Regelmotor",
+            config.Model,
             true,
-            $"Live LLM aktivt konfigurerad mot {baseUrl} med modell {model} och automatisk fallback till lokal regelmotor.",
-            NormalizeChatCompletionsUrl(baseUrl));
+            $"Live LLM aktivt konfigurerad mot {config.ProviderName} ({config.DataResidency}) med modell {config.Model} och automatisk fallback till lokal regelmotor.",
+            chatEndpoint);
     }
 
     public async Task<AiProviderEvaluationResult> AugmentReviewAsync(
         AiReviewContext context,
         CancellationToken cancellationToken = default)
     {
-        var apiKey = _options.ResolveApiKey();
+        var config = _configStore.GetSnapshot();
         var forceLocal = string.Equals(context.ForceMode, "LocalHybrid", StringComparison.OrdinalIgnoreCase);
 
         if (forceLocal)
@@ -78,38 +100,49 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
             return CreateLocalResult("Lokalt hybridläge (deterministisk regelmotor) valt för körningen.");
         }
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (!config.IsLiveLlmEnabled)
         {
-            return CreateLocalResult("Ingen extern LLM API-nyckel konfigurerad — kör deterministisk hybridmotor.");
+            var fallback = config.PresetId == AiRuntimeConfigurationStore.PresetLocalHybrid
+                ? "Ingen extern LLM aktiverad — kör deterministisk hybridmotor (100 % lokalt)."
+                : $"{config.ProviderName} saknar nödvändig konfiguration (API-nyckel/URL) — kör deterministisk hybridmotor.";
+
+            return CreateLocalResult(fallback);
         }
 
-        var endpoint = NormalizeChatCompletionsUrl(_options.ResolveBaseUrl());
-        var model = _options.ResolveModel();
+        var endpoint = NormalizeChatCompletionsUrl(config.BaseUrl);
+        var model = config.Model;
 
         try
         {
             var payload = BuildChatCompletionPayload(context, model);
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+            // Attach Bearer auth ONLY when an API key is configured (local Ollama / LM Studio needs no auth header)
+            if (!string.IsNullOrWhiteSpace(config.ApiKey))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ApiKey);
+            }
+
             request.Content = new StringContent(
                 JsonSerializer.Serialize(payload, JsonOptions),
                 Encoding.UTF8,
                 "application/json");
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(25));
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(config.TimeoutSeconds, 5, 300)));
 
             using var response = await _httpClient.SendAsync(request, timeoutCts.Token);
             if (!response.IsSuccessStatusCode)
             {
                 var statusCode = (int)response.StatusCode;
                 _logger.LogWarning(
-                    "Live LLM AI-review returnerade HTTP {StatusCode} från {Endpoint}. Faller tillbaka till deterministisk regelmotor.",
+                    "Live LLM AI-review ({Provider}) returnerade HTTP {StatusCode} från {Endpoint}. Faller tillbaka till deterministisk regelmotor.",
+                    config.ProviderName,
                     statusCode,
                     endpoint);
 
                 return CreateLocalResult(
-                    $"Extern AI-tjänst svarade HTTP {statusCode} — föll tillbaka till deterministisk hybridmotor.");
+                    $"Extern AI-tjänst ({config.ProviderName}) svarade HTTP {statusCode} — föll tillbaka till deterministisk hybridmotor.");
             }
 
             var rawResponse = await response.Content.ReadAsStringAsync(timeoutCts.Token);
@@ -118,7 +151,7 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
             return new AiProviderEvaluationResult(
                 LlmUsed: true,
                 Mode: LiveModeLabel,
-                ProviderName: $"{_options.Provider} + ByggKMA Regelmotor",
+                ProviderName: $"{config.ProviderName} + ByggKMA Regelmotor",
                 ModelName: model,
                 FallbackReason: null,
                 AdditionalFindings: additionalFindings,
@@ -128,11 +161,110 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
         {
             _logger.LogWarning(
                 ex,
-                "Fel vid anrop mot extern LLM ({Endpoint}). Faller tillbaka till deterministisk hybridmotor.",
+                "Fel vid anrop mot extern LLM ({Provider} / {Endpoint}). Faller tillbaka till deterministisk hybridmotor.",
+                config.ProviderName,
                 endpoint);
 
             return CreateLocalResult(
-                $"Extern AI-tjänst kunde inte nås ({ex.GetType().Name}) — föll tillbaka till deterministisk hybridmotor.");
+                $"Extern AI-tjänst ({config.ProviderName}) kunde inte nås ({ex.GetType().Name}) — föll tillbaka till deterministisk hybridmotor.");
+        }
+    }
+
+    public async Task<AiConnectionTestResultDto> TestConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        var sw = Stopwatch.StartNew();
+        var config = _configStore.GetSnapshot();
+
+        if (string.Equals(config.PresetId, AiRuntimeConfigurationStore.PresetLocalHybrid, StringComparison.OrdinalIgnoreCase))
+        {
+            sw.Stop();
+            return new AiConnectionTestResultDto(
+                Success: true,
+                Message: "Lokal deterministisk regelmotor är aktiv och redo (100 % offline, inga externa anrop krävs).",
+                LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                DiscoveredModels: [LocalModelName]);
+        }
+
+        if (string.IsNullOrWhiteSpace(config.BaseUrl))
+        {
+            sw.Stop();
+            return new AiConnectionTestResultDto(
+                Success: false,
+                Message: $"Ingen Base URL konfigurerad för {config.ProviderName}.",
+                LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                DiscoveredModels: Array.Empty<string>());
+        }
+
+        if (config.RequiresApiKey && string.IsNullOrWhiteSpace(config.ApiKey))
+        {
+            sw.Stop();
+            return new AiConnectionTestResultDto(
+                Success: false,
+                Message: $"{config.ProviderName} kräver en giltig API-nyckel innan anslutningen kan testas.",
+                LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                DiscoveredModels: Array.Empty<string>());
+        }
+
+        var modelsUrl = NormalizeModelsUrl(config.BaseUrl);
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, modelsUrl);
+            if (!string.IsNullOrWhiteSpace(config.ApiKey))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.ApiKey);
+            }
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+
+            using var response = await _httpClient.SendAsync(request, timeoutCts.Token);
+            sw.Stop();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var statusCode = (int)response.StatusCode;
+                var errMsg = statusCode is 401 or 403
+                    ? $"Autentisering misslyckades (HTTP {statusCode}) mot {config.ProviderName}. Kontrollera API-nyckeln."
+                    : $"{config.ProviderName} svarade med HTTP {statusCode} på {modelsUrl}.";
+
+                return new AiConnectionTestResultDto(
+                    Success: false,
+                    Message: errMsg,
+                    LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                    DiscoveredModels: Array.Empty<string>());
+            }
+
+            var body = await response.Content.ReadAsStringAsync(timeoutCts.Token);
+            var discoveredModels = ParseDiscoveredModels(body);
+            var configuredModelFound = discoveredModels.Any(m =>
+                string.Equals(m, config.Model, StringComparison.OrdinalIgnoreCase));
+
+            var message = discoveredModels.Count > 0
+                ? configuredModelFound
+                    ? $"Anslutning till {config.ProviderName} lyckades ({sw.ElapsedMilliseconds} ms). Hittade {discoveredModels.Count} modeller och verifierade '{config.Model}'."
+                    : $"Anslutning till {config.ProviderName} lyckades ({sw.ElapsedMilliseconds} ms). Hittade {discoveredModels.Count} modeller (vald modell '{config.Model}' kan behöva väljas i listan eller hämtas)."
+                : $"Anslutning till {config.ProviderName} lyckades ({sw.ElapsedMilliseconds} ms), men inga modeller returnerades från /models.";
+
+            return new AiConnectionTestResultDto(
+                Success: true,
+                Message: message,
+                LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                DiscoveredModels: discoveredModels);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            sw.Stop();
+            var isLocal = AiRuntimeConfigurationStore.IsLocalEndpoint(config.BaseUrl);
+            var message = isLocal
+                ? $"Kunde inte nå lokal AI-tjänst ({config.ProviderName}) på {modelsUrl}. Kontrollera att Ollama/LM Studio är igång ({ex.GetType().Name})."
+                : $"Kunde inte ansluta till {config.ProviderName} ({modelsUrl}): {ex.Message}";
+
+            return new AiConnectionTestResultDto(
+                Success: false,
+                Message: message,
+                LatencyMs: Math.Max(1, sw.ElapsedMilliseconds),
+                DiscoveredModels: Array.Empty<string>());
         }
     }
 
@@ -146,19 +278,85 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
             AdditionalFindings: Array.Empty<AiFindingCandidate>(),
             CorroboratedFindingKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-    private static string NormalizeChatCompletionsUrl(string baseUrl)
+    public static string NormalizeChatCompletionsUrl(string baseUrl)
     {
-        var trimmed = baseUrl.TrimEnd('/');
+        var trimmed = baseUrl.Trim().TrimEnd('/');
         return trimmed.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
             ? trimmed
             : $"{trimmed}/chat/completions";
+    }
+
+    public static string NormalizeModelsUrl(string baseUrl)
+    {
+        var trimmed = baseUrl.Trim().TrimEnd('/');
+        if (trimmed.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[..^"/chat/completions".Length].TrimEnd('/');
+        }
+
+        return trimmed.EndsWith("/models", StringComparison.OrdinalIgnoreCase)
+            ? trimmed
+            : $"{trimmed}/models";
+    }
+
+    private static IReadOnlyList<string> ParseDiscoveredModels(string rawJson)
+    {
+        var models = new List<string>();
+        try
+        {
+            using var doc = JsonDocument.Parse(rawJson);
+            var root = doc.RootElement;
+
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("data", out var dataElem) &&
+                dataElem.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in dataElem.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object &&
+                        item.TryGetProperty("id", out var idElem))
+                    {
+                        var id = idElem.GetString()?.Trim();
+                        if (!string.IsNullOrWhiteSpace(id))
+                        {
+                            models.Add(id);
+                        }
+                    }
+                }
+            }
+            else if (root.ValueKind == JsonValueKind.Object &&
+                     root.TryGetProperty("models", out var ollamaModels) &&
+                     ollamaModels.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in ollamaModels.EnumerateArray())
+                {
+                    var name = item.TryGetProperty("name", out var n) ? n.GetString()?.Trim()
+                        : item.TryGetProperty("id", out var id) ? id.GetString()?.Trim()
+                        : null;
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        models.Add(name);
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Non-standard payload; return empty list gracefully
+        }
+
+        return models
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+            .Take(50)
+            .ToList();
     }
 
     private static object BuildChatCompletionPayload(AiReviewContext context, string model)
     {
         var systemPrompt = """
             Du är en svensk bygg- och KMA-expert (Kvalitet, Miljö, Arbetsmiljö) som granskar materialplocklistor för bygg- och anläggningsentreprenad.
-            Svara ALLTID med ett giltigt JSON-objekt enligt schemat:
+            Svara ALLTID med ENDAST ett giltigt JSON-objekt enligt schemat:
             {
               "corroboratedKeys": ["Category:TargetArticleId:ActionType"],
               "findings": [
@@ -245,6 +443,84 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
         };
     }
 
+    public static string ExtractJsonObject(string rawContent)
+    {
+        if (string.IsNullOrWhiteSpace(rawContent))
+        {
+            return "{}";
+        }
+
+        // 1. Strip <think>...</think> blocks produced by reasoning models (Qwen3, Mistral reasoning, DeepSeek)
+        var cleaned = ThinkTagRegex().Replace(rawContent, string.Empty).Trim();
+
+        // 2. Strip markdown code fences (```json ... ``` or ``` ... ```)
+        var fenceMatch = MarkdownFenceRegex().Match(cleaned);
+        if (fenceMatch.Success)
+        {
+            cleaned = fenceMatch.Groups["body"].Value.Trim();
+        }
+        else
+        {
+            cleaned = cleaned.Replace("```json", string.Empty, StringComparison.OrdinalIgnoreCase)
+                             .Replace("```", string.Empty, StringComparison.OrdinalIgnoreCase)
+                             .Trim();
+        }
+
+        // 3. Extract the balanced top-level JSON object from first '{' to matching '}'
+        var startIdx = cleaned.IndexOf('{');
+        if (startIdx < 0)
+        {
+            return cleaned;
+        }
+
+        var depth = 0;
+        var inString = false;
+        var escaped = false;
+
+        for (var i = startIdx; i < cleaned.Length; i++)
+        {
+            var ch = cleaned[i];
+            if (escaped)
+            {
+                escaped = false;
+                continue;
+            }
+
+            if (ch == '\\' && inString)
+            {
+                escaped = true;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = !inString;
+                continue;
+            }
+
+            if (inString)
+            {
+                continue;
+            }
+
+            if (ch == '{')
+            {
+                depth++;
+            }
+            else if (ch == '}')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return cleaned[startIdx..(i + 1)];
+                }
+            }
+        }
+
+        var lastBrace = cleaned.LastIndexOf('}');
+        return lastBrace > startIdx ? cleaned[startIdx..(lastBrace + 1)] : cleaned[startIdx..];
+    }
+
     private static (IReadOnlyList<AiFindingCandidate> Findings, IReadOnlySet<string> CorroboratedKeys) ParseAndValidateLlmResponse(
         string rawResponse,
         AiReviewContext context)
@@ -271,7 +547,8 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
             return (results, corroborated);
         }
 
-        using var innerDoc = JsonDocument.Parse(content);
+        var jsonPayload = ExtractJsonObject(content);
+        using var innerDoc = JsonDocument.Parse(jsonPayload);
         var root = innerDoc.RootElement;
 
         if (root.TryGetProperty("corroboratedKeys", out var corrElem) && corrElem.ValueKind == JsonValueKind.Array)
@@ -387,4 +664,10 @@ public class OpenAiCompatibleAiReviewProvider : IAiReviewProvider
             ? parsed
             : null;
     }
+
+    [GeneratedRegex(@"<think>.*?</think>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex ThinkTagRegex();
+
+    [GeneratedRegex(@"```(?:json)?\s*(?<body>\{.*?\})\s*```", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex MarkdownFenceRegex();
 }

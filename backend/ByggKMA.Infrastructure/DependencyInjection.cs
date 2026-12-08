@@ -28,14 +28,24 @@ public static class DependencyInjection
         services.Configure<AiProviderOptions>(options =>
         {
             var section = configuration.GetSection(AiProviderOptions.SectionName);
+            options.PresetId = section["PresetId"] ?? string.Empty;
             options.Mode = section["Mode"] ?? options.Mode;
-            options.Provider = section["Provider"] ?? options.Provider;
-            options.Model = section["Model"] ?? options.Model;
+            options.Provider = section["Provider"] ?? string.Empty;
+            options.Model = section["Model"] ?? string.Empty;
             options.Endpoint = section["Endpoint"] ?? string.Empty;
             options.BaseUrl = section["BaseUrl"] ?? string.Empty;
             options.ApiKey = section["ApiKey"] ?? string.Empty;
+            if (int.TryParse(section["TimeoutSeconds"], out var timeout))
+            {
+                options.TimeoutSeconds = timeout;
+            }
         });
-        services.AddTransient<IAiReviewProvider, OpenAiCompatibleAiReviewProvider>();
+        services.AddSingleton<IAiConfigurationStore, AiRuntimeConfigurationStore>();
+        services.AddTransient<IAiReviewProvider>(sp =>
+            new OpenAiCompatibleAiReviewProvider(
+                new HttpClient(),
+                sp.GetRequiredService<IAiConfigurationStore>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<OpenAiCompatibleAiReviewProvider>>()));
 
         services.AddSingleton<IExternalIntegrationAdapter, FortnoxSimulatedAdapter>();
         services.AddSingleton<IExternalIntegrationAdapter, KmaPlatformSimulatedAdapter>();

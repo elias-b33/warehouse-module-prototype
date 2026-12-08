@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using ByggKMA.Application.DTOs;
 using ByggKMA.Application.Interfaces;
 using ByggKMA.Application.Services;
 using ByggKMA.Domain.Entities;
@@ -148,5 +149,213 @@ public class OpenAiCompatibleAiReviewProviderTests
         Assert.False(result.LlmUsed);
         Assert.Equal("Hybrid Lokal", result.Mode);
         Assert.Contains("503", result.FallbackReason);
+    }
+
+    [Fact]
+    public async Task AugmentReview_WithThinkBlockAndMarkdownJsonFence_ParsesAndValidatesCleanly()
+    {
+        var wrappedContent = """
+            <think>
+            Låt mig granska gipsskivor och KMA-krav för projektet.
+            Artikel 2 (PPE-MASK-P3) finns i katalogen. Artikel 777 finns inte.
+            </think>
+            Här är min granskning:
+            ```json
+            {
+              "corroboratedKeys": ["SaknatTillbehör:2:ADD_ARTICLE"],
+              "findings": [
+                {
+                  "severity": "Varning",
+                  "category": "KmaSäkerhet",
+                  "title": "P3-skydd rekommenderas vid slipning",
+                  "explanation": "Gipsdamm kan överskrida hygieniskt gränsvärde vid kapning.",
+                  "suggestedActionType": "ADD_ARTICLE",
+                  "targetArticleId": 2,
+                  "replacementArticleId": null,
+                  "suggestedQuantity": 1,
+                  "confidence": 0.92
+                },
+                {
+                  "severity": "Förslag",
+                  "category": "SaknatTillbehör",
+                  "title": "Okänt artikel-ID ska nedgraderas",
+                  "explanation": "Bör bli INFO_ONLY.",
+                  "suggestedActionType": "ADD_ARTICLE",
+                  "targetArticleId": 777,
+                  "replacementArticleId": null,
+                  "suggestedQuantity": 1,
+                  "confidence": 0.80
+                }
+              ]
+            }
+            ```
+            """;
+
+        var openAiEnvelope = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { content = wrappedContent } } }
+        });
+
+        using var client = new HttpClient(new StubHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(openAiEnvelope, Encoding.UTF8, "application/json")
+            }));
+
+        var store = new AiRuntimeConfigurationStore(new AiProviderOptions(), readEnvironmentVariables: false);
+        store.Update(new UpdateAiConfigRequest(
+            PresetId: AiRuntimeConfigurationStore.PresetOllamaLocal,
+            ProviderName: null,
+            BaseUrl: null,
+            Model: "qwen3:8b",
+            ApiKey: null));
+
+        var provider = new OpenAiCompatibleAiReviewProvider(
+            client, store, NullLogger<OpenAiCompatibleAiReviewProvider>.Instance);
+
+        var result = await provider.AugmentReviewAsync(CreateSampleContext());
+
+        Assert.True(result.LlmUsed);
+        Assert.Equal("Live LLM", result.Mode);
+        Assert.Equal("qwen3:8b", result.ModelName);
+        Assert.Equal(2, result.AdditionalFindings.Count);
+        Assert.Equal(2, result.AdditionalFindings[0].TargetArticleId);
+        Assert.Equal(SuggestedActionType.ADD_ARTICLE, result.AdditionalFindings[0].SuggestedActionType);
+        Assert.Null(result.AdditionalFindings[1].TargetArticleId);
+        Assert.Equal(SuggestedActionType.INFO_ONLY, result.AdditionalFindings[1].SuggestedActionType);
+    }
+
+    [Fact]
+    public async Task OllamaLocalPreset_EnablesLiveLlmWithoutApiKey_AndOmitsAuthorizationHeader()
+    {
+        HttpRequestMessage? capturedRequest = null;
+
+        var openAiEnvelope = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { content = "{\"corroboratedKeys\":[],\"findings\":[]}" } } }
+        });
+
+        using var client = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            capturedRequest = req;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(openAiEnvelope, Encoding.UTF8, "application/json")
+            };
+        }));
+
+        var store = new AiRuntimeConfigurationStore(new AiProviderOptions(), readEnvironmentVariables: false);
+        var updated = store.Update(new UpdateAiConfigRequest(
+            PresetId: AiRuntimeConfigurationStore.PresetOllamaLocal,
+            ProviderName: null,
+            BaseUrl: null,
+            Model: null,
+            ApiKey: null,
+            ClearApiKey: true));
+
+        Assert.True(updated.IsLiveLlmEnabled);
+        Assert.False(updated.HasApiKey);
+        Assert.False(updated.RequiresApiKey);
+        Assert.Equal("http://localhost:11434/v1", updated.BaseUrl);
+        Assert.Equal("mistral-small3.1", updated.Model);
+        Assert.Equal(60, updated.TimeoutSeconds);
+
+        var provider = new OpenAiCompatibleAiReviewProvider(
+            client, store, NullLogger<OpenAiCompatibleAiReviewProvider>.Instance);
+
+        var result = await provider.AugmentReviewAsync(CreateSampleContext());
+
+        Assert.True(result.LlmUsed);
+        Assert.NotNull(capturedRequest);
+        Assert.Equal("http://localhost:11434/v1/chat/completions", capturedRequest!.RequestUri!.ToString());
+        Assert.Null(capturedRequest.Headers.Authorization);
+    }
+
+    [Fact]
+    public async Task MistralEuPreset_TargetsMistralParisEndpoint_WithDefaultModelAndBearerAuth()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        string? capturedBody = null;
+
+        var openAiEnvelope = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { message = new { content = "{\"corroboratedKeys\":[],\"findings\":[]}" } } }
+        });
+
+        using var client = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            capturedRequest = req;
+            capturedBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(openAiEnvelope, Encoding.UTF8, "application/json")
+            };
+        }));
+
+        var store = new AiRuntimeConfigurationStore(new AiProviderOptions(), readEnvironmentVariables: false);
+        var updated = store.Update(new UpdateAiConfigRequest(
+            PresetId: AiRuntimeConfigurationStore.PresetMistralEu,
+            ProviderName: null,
+            BaseUrl: null,
+            Model: null,
+            ApiKey: "mistral-eu-secret-123"));
+
+        Assert.True(updated.IsLiveLlmEnabled);
+        Assert.True(updated.HasApiKey);
+        Assert.Equal("https://api.mistral.ai/v1", updated.BaseUrl);
+        Assert.Equal("mistral-small-latest", updated.Model);
+        Assert.Equal("EU (Frankrike)", updated.DataResidency);
+        Assert.Equal(30, updated.TimeoutSeconds);
+
+        var provider = new OpenAiCompatibleAiReviewProvider(
+            client, store, NullLogger<OpenAiCompatibleAiReviewProvider>.Instance);
+
+        var result = await provider.AugmentReviewAsync(CreateSampleContext());
+
+        Assert.True(result.LlmUsed);
+        Assert.NotNull(capturedRequest);
+        Assert.Equal("https://api.mistral.ai/v1/chat/completions", capturedRequest!.RequestUri!.ToString());
+        Assert.Equal("Bearer", capturedRequest.Headers.Authorization?.Scheme);
+        Assert.Equal("mistral-eu-secret-123", capturedRequest.Headers.Authorization?.Parameter);
+        Assert.Contains("\"model\":\"mistral-small-latest\"", capturedBody);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_DiscoversModelsFromOpenAiCompatibleModelsEndpoint()
+    {
+        var modelsJson = """
+        {
+          "object": "list",
+          "data": [
+            { "id": "mistral-small3.1" },
+            { "id": "gemma3:12b" },
+            { "id": "qwen3:8b" }
+          ]
+        }
+        """;
+
+        using var client = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.Equal("http://localhost:11434/v1/models", req.RequestUri!.ToString());
+            Assert.Null(req.Headers.Authorization);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(modelsJson, Encoding.UTF8, "application/json")
+            };
+        }));
+
+        var store = new AiRuntimeConfigurationStore(new AiProviderOptions(), readEnvironmentVariables: false);
+        store.Update(new UpdateAiConfigRequest(AiRuntimeConfigurationStore.PresetOllamaLocal, null, null, null, null));
+
+        var provider = new OpenAiCompatibleAiReviewProvider(
+            client, store, NullLogger<OpenAiCompatibleAiReviewProvider>.Instance);
+
+        var testResult = await provider.TestConnectionAsync();
+
+        Assert.True(testResult.Success);
+        Assert.Equal(3, testResult.DiscoveredModels.Count);
+        Assert.Contains("mistral-small3.1", testResult.DiscoveredModels);
+        Assert.Contains("qwen3:8b", testResult.DiscoveredModels);
     }
 }

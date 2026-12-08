@@ -68,4 +68,31 @@ public class IntegrationsController : ControllerBase
         var log = await _integrationService.SyncProjectEconomyAsync(projectId, cancellationToken);
         return Ok(log);
     }
+
+    [HttpGet("ai-config")]
+    [ProducesResponseType<AiConfigResponseDto>(StatusCodes.Status200OK)]
+    public ActionResult<AiConfigResponseDto> GetAiConfig()
+    {
+        var config = _integrationService.GetAiConfig();
+        return Ok(config);
+    }
+
+    [HttpPut("ai-config")]
+    [ProducesResponseType<AiConfigResponseDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<AiConfigResponseDto>> UpdateAiConfig(
+        [FromBody] UpdateAiConfigRequest request,
+        CancellationToken cancellationToken)
+    {
+        var updated = await _integrationService.UpdateAiConfigAsync(request, cancellationToken);
+        return Ok(updated);
+    }
+
+    [HttpPost("ai-config/test")]
+    [ProducesResponseType<AiConnectionTestResultDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<AiConnectionTestResultDto>> TestAiConnection(
+        CancellationToken cancellationToken)
+    {
+        var result = await _integrationService.TestAiConnectionAsync(cancellationToken);
+        return Ok(result);
+    }
 }

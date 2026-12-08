@@ -451,4 +451,89 @@ public class PicklistLifecycleIntegrationTests
             $"/api/articles/movements?articleId={artToUpdate.Id}&movementType=Justering", ByggKmaApiFactory.JsonOptions);
         Assert.Contains(movements!, m => m.MovementType == StockMovementType.Justering && m.QuantityDelta == 3m);
     }
+
+    [Fact]
+    public async Task AiConfigEndpoints_GetUpdateSwitchMistralAndOllama_AndTestLocalHybrid_NeverLeakApiKey()
+    {
+        using var factory = new ByggKmaApiFactory();
+        using var client = factory.CreateClient();
+
+        // 1. GET /api/integrations/ai-config -> defaults to local-hybrid with 5 presets
+        var initial = await client.GetFromJsonAsync<AiConfigResponseDto>(
+            "/api/integrations/ai-config", ByggKmaApiFactory.JsonOptions);
+        Assert.NotNull(initial);
+        Assert.Equal("local-hybrid", initial.PresetId);
+        Assert.False(initial.IsLiveLlmEnabled);
+        Assert.False(initial.HasApiKey);
+        Assert.Equal(5, initial.Presets.Count);
+        Assert.Contains(initial.Presets, p => p.Id == "mistral-eu" && p.DefaultBaseUrl == "https://api.mistral.ai/v1");
+        Assert.Contains(initial.Presets, p => p.Id == "ollama-local" && p.DefaultBaseUrl == "http://localhost:11434/v1" && !p.RequiresApiKey);
+        Assert.Contains(initial.Presets, p => p.Id == "azure-se");
+        Assert.Contains(initial.Presets, p => p.Id == "openai-compatible");
+
+        // 2. POST /api/integrations/ai-config/test in local-hybrid mode -> immediate success
+        var localTestResp = await client.PostAsync("/api/integrations/ai-config/test", null);
+        Assert.Equal(HttpStatusCode.OK, localTestResp.StatusCode);
+        var localTest = await localTestResp.Content.ReadFromJsonAsync<AiConnectionTestResultDto>(ByggKmaApiFactory.JsonOptions);
+        Assert.NotNull(localTest);
+        Assert.True(localTest.Success);
+        Assert.Contains("byggkma-rules-v1", localTest.DiscoveredModels);
+
+        // 3. PUT /api/integrations/ai-config -> switch to Mistral AI (EU) with API key (must never leak raw key!)
+        const string secretKey = "mistral-super-secret-value-999";
+        var mistralResp = await client.PutAsJsonAsync(
+            "/api/integrations/ai-config",
+            new UpdateAiConfigRequest("mistral-eu", null, null, null, secretKey),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, mistralResp.StatusCode);
+        var mistralBody = await mistralResp.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(secretKey, mistralBody);
+
+        var mistralConfig = System.Text.Json.JsonSerializer.Deserialize<AiConfigResponseDto>(
+            mistralBody, ByggKmaApiFactory.JsonOptions);
+        Assert.NotNull(mistralConfig);
+        Assert.Equal("mistral-eu", mistralConfig.PresetId);
+        Assert.Equal("Mistral AI", mistralConfig.ProviderName);
+        Assert.Equal("https://api.mistral.ai/v1", mistralConfig.BaseUrl);
+        Assert.Equal("mistral-small-latest", mistralConfig.Model);
+        Assert.True(mistralConfig.HasApiKey);
+        Assert.True(mistralConfig.IsLiveLlmEnabled);
+
+        // Saving again without ApiKey preserves stored key
+        var tweakResp = await client.PutAsJsonAsync(
+            "/api/integrations/ai-config",
+            new UpdateAiConfigRequest("mistral-eu", null, null, "mistral-medium-latest", null, ClearApiKey: false),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, tweakResp.StatusCode);
+        var tweaked = await tweakResp.Content.ReadFromJsonAsync<AiConfigResponseDto>(ByggKmaApiFactory.JsonOptions);
+        Assert.True(tweaked!.HasApiKey);
+        Assert.Equal("mistral-medium-latest", tweaked.Model);
+
+        // Verify /api/integrations/status reflects Live LLM immediately
+        var statusAfterMistral = await client.GetFromJsonAsync<IntegrationStatusResponseDto>(
+            "/api/integrations/status", ByggKmaApiFactory.JsonOptions);
+        Assert.Equal("Live LLM", statusAfterMistral!.AiEngine.ActiveMode);
+        Assert.True(statusAfterMistral.AiEngine.IsLiveLlmConfigured);
+
+        // 4. PUT /api/integrations/ai-config -> switch to Ollama Local without API key
+        var ollamaResp = await client.PutAsJsonAsync(
+            "/api/integrations/ai-config",
+            new UpdateAiConfigRequest("ollama-local", null, null, null, null, ClearApiKey: true),
+            ByggKmaApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, ollamaResp.StatusCode);
+        var ollamaConfig = await ollamaResp.Content.ReadFromJsonAsync<AiConfigResponseDto>(ByggKmaApiFactory.JsonOptions);
+        Assert.NotNull(ollamaConfig);
+        Assert.Equal("ollama-local", ollamaConfig.PresetId);
+        Assert.Equal("http://localhost:11434/v1", ollamaConfig.BaseUrl);
+        Assert.Equal("mistral-small3.1", ollamaConfig.Model);
+        Assert.False(ollamaConfig.HasApiKey);
+        Assert.True(ollamaConfig.IsLiveLlmEnabled);
+        Assert.Equal(60, ollamaConfig.TimeoutSeconds);
+
+        // Audit log recorded for AiConfigUpdated without leaking key
+        var aiLogs = await client.GetFromJsonAsync<List<IntegrationSyncLogDto>>(
+            "/api/integrations/logs?systemName=AI-tj%C3%A4nst", ByggKmaApiFactory.JsonOptions);
+        Assert.Contains(aiLogs!, l => l.EventType == "AiConfigUpdated" && l.ReferenceId == "ollama-local");
+        Assert.All(aiLogs!, l => Assert.DoesNotContain(secretKey, l.PayloadJson));
+    }
 }
