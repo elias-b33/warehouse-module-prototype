@@ -1,11 +1,18 @@
-import { WifiOff } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw, WifiOff } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sidebar } from './components/layout/Sidebar'
 import { TopBar } from './components/layout/TopBar'
 import { CommandPalette } from './components/ui/CommandPalette'
 import { ToastProvider } from './components/ui/ToastProvider'
 import { api } from './lib/api'
 import { OPERATOR_PROFILES, type OperatorProfile } from './lib/format'
+import {
+  buildHash,
+  PAGE_TITLES,
+  parseHash,
+  routesEqual,
+  type AppRoute,
+} from './lib/router'
 import { DashboardView } from './pages/DashboardView'
 import { EconomyView } from './pages/EconomyView'
 import { IntegrationsView } from './pages/IntegrationsView'
@@ -28,26 +35,113 @@ const INITIAL_BADGES: SidebarBadges = {
   failedSyncJobs: 0,
 }
 
+const OPERATOR_STORAGE_KEY = 'byggkma.operator'
+const OFFLINE_RETRY_MS = 10_000
+const BACKGROUND_REFRESH_MS = 60_000
+
+function loadStoredOperator(): OperatorProfile {
+  try {
+    const stored = window.localStorage.getItem(OPERATOR_STORAGE_KEY)
+    const match = OPERATOR_PROFILES.find((p) => p.name === stored)
+    if (match) return match
+  } catch {
+    // Storage can be unavailable (private mode) — fall back to the default.
+  }
+  return OPERATOR_PROFILES[0]
+}
+
+function intentToRoute(intent: NavigationIntent): AppRoute {
+  return {
+    page: intent.page,
+    id:
+      intent.page === 'picklists'
+        ? intent.picklistId
+        : intent.page === 'projects'
+          ? intent.projectId
+          : undefined,
+    lowStock: intent.page === 'inventory' ? Boolean(intent.lowStockOnly) : undefined,
+  }
+}
+
 function ByggKmaShell() {
-  const [activePage, setActivePage] = useState<AppPage>('dashboard')
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseHash(window.location.hash),
+  )
+  const activePage = route.page
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
-  const [operator, setOperator] = useState<OperatorProfile>(OPERATOR_PROFILES[0])
+  const [operator, setOperatorState] = useState<OperatorProfile>(loadStoredOperator)
 
   const [apiHealthy, setApiHealthy] = useState<boolean | null>(null)
   const [badges, setBadges] = useState<SidebarBadges>(INITIAL_BADGES)
   const [refreshSignal, setRefreshSignal] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null)
 
-  // Deep-link intents across views
-  const [targetPicklistId, setTargetPicklistId] = useState<number | undefined>()
-  const [targetProjectId, setTargetProjectId] = useState<number | undefined>()
+  // One-shot intents that should not live in the URL
   const [openCreatePicklist, setOpenCreatePicklist] = useState(false)
-  const [inventoryLowStockOnly, setInventoryLowStockOnly] = useState(false)
   const [bookTransportPicklistId, setBookTransportPicklistId] = useState<
     number | undefined
   >()
 
+  const mainRef = useRef<HTMLElement | null>(null)
+
+  // --- Routing -------------------------------------------------------------
+  useEffect(() => {
+    const handleHashChange = () => setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [])
+
+  // Normalise an empty or unknown hash to the canonical address once.
+  useEffect(() => {
+    const canonical = buildHash(parseHash(window.location.hash))
+    if (window.location.hash !== canonical) {
+      window.history.replaceState(null, '', canonical)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[activePage]} · ByggKMA`
+  }, [activePage])
+
+  const previousPageRef = useRef<AppPage>(activePage)
+  useEffect(() => {
+    if (previousPageRef.current !== activePage) {
+      previousPageRef.current = activePage
+      window.scrollTo({ top: 0 })
+    }
+  }, [activePage])
+
+  const goTo = useCallback((next: AppRoute) => {
+    const hash = buildHash(next)
+    if (window.location.hash !== hash) {
+      window.location.hash = hash // pushes a history entry → hashchange → setRoute
+    }
+    setRoute((prev) => (routesEqual(prev, next) ? prev : next))
+  }, [])
+
+  /** Keep the address bar in step with what the page shows, without adding history entries. */
+  const replaceRoute = useCallback((next: AppRoute) => {
+    const hash = buildHash(next)
+    if (window.location.hash !== hash) {
+      window.history.replaceState(null, '', hash)
+    }
+    setRoute((prev) => (routesEqual(prev, next) ? prev : next))
+  }, [])
+
+  // --- Operator ------------------------------------------------------------
+  const setOperator = useCallback((profile: OperatorProfile) => {
+    setOperatorState(profile)
+    try {
+      window.localStorage.setItem(OPERATOR_STORAGE_KEY, profile.name)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  // --- Server status & sidebar badges --------------------------------------
   const applyDashboardBadges = useCallback((dash: DashboardDto) => {
     setBadges({
       openCriticalFindings: dash.kpis.openCriticalFindings,
@@ -56,23 +150,44 @@ function ByggKmaShell() {
       plannedTransports: dash.kpis.plannedTransports,
       failedSyncJobs: dash.kpis.failedSyncJobs,
     })
+    setLastSyncedAt(new Date())
   }, [])
 
-  const syncSystemStatus = useCallback(async () => {
-    try {
-      const [, dash] = await Promise.all([api.getHealth(), api.getDashboard()])
-      setApiHealthy(true)
-      applyDashboardBadges(dash)
-    } catch {
-      setApiHealthy(false)
-    }
-  }, [applyDashboardBadges])
+  const syncSystemStatus = useCallback(
+    () =>
+      Promise.all([api.getHealth(), api.getDashboard()])
+        .then(([, dash]) => {
+          setApiHealthy(true)
+          applyDashboardBadges(dash)
+        })
+        .catch(() => {
+          setApiHealthy(false)
+        }),
+    [applyDashboardBadges],
+  )
 
   useEffect(() => {
     void syncSystemStatus()
   }, [syncSystemStatus, refreshSignal])
 
-  // Silent Ctrl+K / Cmd+K Command Palette Shortcut
+  // While the server is unreachable, quietly retry so the app recovers by itself.
+  // While it's healthy, refresh badges now and then when the tab is visible.
+  useEffect(() => {
+    const interval = window.setInterval(
+      () => {
+        if (document.visibilityState === 'visible') void syncSystemStatus()
+      },
+      apiHealthy === false ? OFFLINE_RETRY_MS : BACKGROUND_REFRESH_MS,
+    )
+    const handleOnline = () => void syncSystemStatus()
+    window.addEventListener('online', handleOnline)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('online', handleOnline)
+    }
+  }, [apiHealthy, syncSystemStatus])
+
+  // Ctrl+K / Cmd+K opens search from anywhere
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -87,41 +202,49 @@ function ByggKmaShell() {
   const handleTriggerRefresh = useCallback(() => {
     setRefreshing(true)
     setRefreshSignal((s) => s + 1)
-    window.setTimeout(() => setRefreshing(false), 500)
+    window.setTimeout(() => setRefreshing(false), 600)
   }, [])
 
   const handleDataMutated = useCallback(() => {
     void syncSystemStatus()
   }, [syncSystemStatus])
 
-  const handleNavigate = useCallback((intent: NavigationIntent) => {
-    setActivePage(intent.page)
-    if (intent.picklistId !== undefined) {
-      setTargetPicklistId(intent.picklistId)
-    }
-    if (intent.projectId !== undefined) {
-      setTargetProjectId(intent.projectId)
-    }
-    if (intent.openCreatePicklist) {
-      setOpenCreatePicklist(true)
-    }
-    if (intent.page === 'inventory') {
-      setInventoryLowStockOnly(Boolean(intent.lowStockOnly))
-    }
-    if (intent.bookTransportPicklistId !== undefined) {
-      setBookTransportPicklistId(intent.bookTransportPicklistId)
-    }
-  }, [])
+  const handleNavigate = useCallback(
+    (intent: NavigationIntent) => {
+      if (intent.openCreatePicklist) setOpenCreatePicklist(true)
+      if (intent.bookTransportPicklistId !== undefined) {
+        setBookTransportPicklistId(intent.bookTransportPicklistId)
+      }
+      goTo(intentToRoute(intent))
+    },
+    [goTo],
+  )
 
-  const handleSelectSidebarPage = useCallback((page: AppPage) => {
-    setActivePage(page)
-    if (page === 'inventory') {
-      setInventoryLowStockOnly(false)
-    }
-  }, [])
+  const handleSelectSidebarPage = useCallback(
+    (page: AppPage) => goTo({ page }),
+    [goTo],
+  )
+
+  const handleSelectedProjectChange = useCallback(
+    (projectId: number | null) => {
+      replaceRoute({ page: 'projects', id: projectId ?? undefined })
+    },
+    [replaceRoute],
+  )
 
   return (
     <div className="flex min-h-screen bg-[#F3F4F2] text-[#111827]">
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault()
+          mainRef.current?.focus()
+        }}
+        className="sr-only z-[60] rounded-[5px] bg-[#134E4A] px-3 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Hoppa till innehållet
+      </a>
+
       <Sidebar
         activePage={activePage}
         onSelectPage={handleSelectSidebarPage}
@@ -143,28 +266,48 @@ function ByggKmaShell() {
           }
           onRefresh={handleTriggerRefresh}
           refreshing={refreshing}
+          lastSyncedAt={lastSyncedAt}
         />
 
         {apiHealthy === false && (
-          <div className="no-print border-b border-[#E5B8B8] bg-[#FEF2F2] px-5 py-2 text-xs text-[#7F1D1D] lg:px-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-medium">
-                <WifiOff className="h-3.5 w-3.5 text-[#B91C1C]" />
-                ByggKMA API svarar inte just nu (kontrollera att backend körs på
-                port 5055).
-              </span>
+          <div
+            role="alert"
+            className="no-print border-b border-[#E5B8B8] bg-[#FEF2F2] px-5 py-2.5 text-[#7F1D1D] lg:px-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" />
+                <div className="min-w-0 text-xs">
+                  <p className="font-semibold">
+                    Ingen kontakt med servern – ändringar kan inte sparas just nu.
+                  </p>
+                  <p className="mt-0.5 text-[#991B1B]">
+                    Vi försöker igen automatiskt var tionde sekund. Det du ser
+                    kan vara inaktuellt.{' '}
+                    <span className="text-[#B91C1C]/80">
+                      (Tekniskt: backend-API:t svarar inte på port 5055.)
+                    </span>
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleTriggerRefresh}
-                className="rounded-[4px] border border-[#E5B8B8] bg-white px-2.5 py-1 text-[11px] font-medium text-[#991B1B] hover:bg-[#FEE2E2]/50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[5px] border border-[#E5B8B8] bg-white px-3 text-xs font-medium text-[#991B1B] hover:bg-[#FEE2E2]/50"
               >
-                Försök igen
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                Försök nu
               </button>
             </div>
           </div>
         )}
 
-        <main className="w-full flex-1 px-5 py-5 lg:px-7">
+        <main
+          id="main-content"
+          ref={mainRef}
+          tabIndex={-1}
+          className="w-full min-w-0 flex-1 px-4 py-5 outline-none sm:px-5 lg:px-7"
+        >
           {activePage === 'dashboard' && (
             <DashboardView
               onNavigate={handleNavigate}
@@ -175,16 +318,17 @@ function ByggKmaShell() {
 
           {activePage === 'projects' && (
             <ProjectsKmaView
-              initialProjectId={targetProjectId}
+              initialProjectId={route.id}
               operatorName={operator.name}
               refreshSignal={refreshSignal}
               onNavigate={handleNavigate}
+              onSelectedProjectChange={handleSelectedProjectChange}
             />
           )}
 
           {activePage === 'picklists' && (
             <PicklistsAiView
-              initialPicklistId={targetPicklistId}
+              initialPicklistId={route.id}
               openCreateInitially={openCreatePicklist}
               onConsumedCreateTrigger={() => setOpenCreatePicklist(false)}
               operatorName={operator.name}
@@ -196,7 +340,7 @@ function ByggKmaShell() {
 
           {activePage === 'inventory' && (
             <InventoryView
-              initialLowStockOnly={inventoryLowStockOnly}
+              initialLowStockOnly={Boolean(route.lowStock)}
               operatorName={operator.name}
               refreshSignal={refreshSignal}
               onDataMutated={handleDataMutated}

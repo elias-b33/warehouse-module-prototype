@@ -30,6 +30,29 @@ import {
   TRANSPORT_STATUS_LABELS,
 } from '../../lib/format'
 
+const PICKLIST_STATUS_HINTS: Record<PicklistStatus, string> = {
+  Utkast: 'Listan kan fortfarande ändras. Nästa steg: kör kontrollen och godkänn.',
+  AiGranskad: 'Kontrollen är körd. Nästa steg: åtgärda eventuella avvikelser och godkänn.',
+  Godkänd: 'Materialet är reserverat i lagret. Nästa steg: lagret börjar plocka.',
+  UnderPlock: 'Lagret plockar materialet just nu.',
+  Packad: 'Klar att skickas. Nästa steg: boka transport och skicka.',
+  Skickad: 'Materialet har lämnat lagret och dragits från saldot.',
+  Levererad: 'Mottagen och kvitterad på arbetsplatsen.',
+}
+
+const KMA_STATUS_HINTS: Record<KmaStatus | KmaCheckStatus, string> = {
+  Godkänd: 'Kontrollen är klar och uppfyller kraven.',
+  Pågår: 'Kontrollen är påbörjad men inte klar.',
+  ÅtgärdKrävs: 'Något uppfyller inte kraven och måste rättas.',
+}
+
+const TRANSPORT_STATUS_HINTS: Record<TransportStatus, string> = {
+  Planerad: 'Transporten är bokad men inte lastad.',
+  Lastad: 'Godset är på bilen och väntar på avfärd.',
+  UnderTransport: 'På väg till arbetsplatsen.',
+  Levererad: 'Mottagen och kvitterad på arbetsplatsen.',
+}
+
 const flatTag =
   'inline-flex shrink-0 items-center rounded-[4px] px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap'
 
@@ -68,7 +91,10 @@ export function PicklistStatusBadge({ status }: { status: PicklistStatus }) {
     Levererad: 'bg-[#DCFCE7] text-[#166534]',
   }
   return (
-    <span className={`${flatTag} ${styles[status]}`}>
+    <span
+      className={`${flatTag} ${styles[status]}`}
+      title={PICKLIST_STATUS_HINTS[status]}
+    >
       {PICKLIST_STATUS_LABELS[status]}
     </span>
   )
@@ -155,7 +181,10 @@ export function KmaStatusBadge({
     ÅtgärdKrävs: 'bg-[#FEE2E2] text-[#991B1B] font-semibold',
   }
   return (
-    <span className={`${flatTag} ${styles[status]}`}>
+    <span
+      className={`${flatTag} ${styles[status]}`}
+      title={KMA_STATUS_HINTS[status]}
+    >
       {KMA_STATUS_LABELS[status]}
     </span>
   )
@@ -191,7 +220,10 @@ export function TransportStatusBadge({ status }: { status: TransportStatus }) {
     Levererad: 'bg-[#DCFCE7] text-[#166534]',
   }
   return (
-    <span className={`${flatTag} ${styles[status]}`}>
+    <span
+      className={`${flatTag} ${styles[status]}`}
+      title={TRANSPORT_STATUS_HINTS[status]}
+    >
       {TRANSPORT_STATUS_LABELS[status]}
     </span>
   )

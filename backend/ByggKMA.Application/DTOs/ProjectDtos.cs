@@ -55,7 +55,25 @@ public record ProjectDetailDto(
     decimal RemainingBudgetSek,
     IReadOnlyList<KmaCheckItemDto> KmaChecks,
     IReadOnlyList<PicklistSummaryDto> Picklists,
-    IReadOnlyList<TransportOrderDto> Transports);
+    IReadOnlyList<TransportOrderDto> Transports,
+    IReadOnlyList<ProjectSafetyArticleDto> SafetyArticles);
+
+/// <summary>
+/// An article on one of the project's picklists that requires a safety data sheet (SDB)
+/// and/or personal protective equipment (PPE). Lets the site see exactly which
+/// documents and protection the delivered material demands.
+/// </summary>
+public record ProjectSafetyArticleDto(
+    int ArticleId,
+    string Sku,
+    string Name,
+    bool RequiresSafetyDataSheet,
+    string? SafetyDataSheetCode,
+    bool RequiresPpe,
+    string? RecommendedPpeSku,
+    decimal TotalQuantity,
+    string Unit,
+    IReadOnlyList<string> PicklistNumbers);
 
 public record UpsertKmaCheckRequest(
     int? KmaCheckItemId,

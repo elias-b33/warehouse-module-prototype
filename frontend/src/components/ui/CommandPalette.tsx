@@ -11,7 +11,14 @@ import {
   Truck,
   UserCheck,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { api } from '../../lib/api'
 import {
   OPERATOR_PROFILES,
@@ -25,6 +32,15 @@ import type {
   ProjectListItemDto,
 } from '../../types/api'
 import type { NavigationIntent } from '../../types/navigation'
+import { useDialogBehavior } from './useDialogBehavior'
+
+/** Lower-case and strip diacritics so "atgard" finds "Åtgärd". */
+function normalizeSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+}
 
 interface CommandEntry {
   id: string
@@ -59,13 +75,18 @@ export function CommandPalette({
   const [articles, setArticles] = useState<ArticleDto[]>([])
   const [loadedOnce, setLoadedOnce] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+
+  const close = useCallback(() => {
+    setQuery('')
+    setActiveIndex(0)
+    onClose()
+  }, [onClose])
+
+  useDialogBehavior(open, close, dialogRef)
 
   useEffect(() => {
     if (!open) return
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus()
-    }, 10)
-
     let cancelled = false
     Promise.all([api.getProjects(), api.getPicklists(), api.getArticles()])
       .then(([projList, plList, artList]) => {
@@ -81,15 +102,13 @@ export function CommandPalette({
 
     return () => {
       cancelled = true
-      window.clearTimeout(timer)
     }
   }, [open])
 
   const allEntries = useMemo<CommandEntry[]>(() => {
     const run = (fn: () => void) => {
+      close()
       fn()
-      setQuery('')
-      onClose()
     }
 
     const actions: CommandEntry[] = [
@@ -136,8 +155,8 @@ export function CommandPalette({
       {
         id: 'act-integrations',
         group: 'Snabbåtgärder',
-        label: 'Integrationer, AI-modell & Outbox',
-        meta: 'Fortnox, KMA-plattform, Transport-API, EU/lokal AI',
+        label: 'Integrationer & AI-modell',
+        meta: 'Fortnox, KMA-plattform, transport, AI-kontroll',
         icon: <Plug className="h-3.5 w-3.5 text-[#4B5563]" />,
         keywords: 'integration outbox fortnox kma json retry ai modell mistral ollama',
         onSelect: () => run(() => onNavigate({ page: 'integrations' })),
@@ -208,11 +227,11 @@ export function CommandPalette({
     activeOperator.name,
     onNavigate,
     onChangeOperator,
-    onClose,
+    close,
   ])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = normalizeSearch(query.trim())
     if (!q) {
       return [
         ...allEntries.filter((e) => e.group === 'Snabbåtgärder'),
@@ -222,11 +241,8 @@ export function CommandPalette({
       ]
     }
     return allEntries
-      .filter(
-        (e) =>
-          e.label.toLowerCase().includes(q) ||
-          e.keywords.toLowerCase().includes(q) ||
-          (e.code?.toLowerCase().includes(q) ?? false),
+      .filter((e) =>
+        normalizeSearch(`${e.label} ${e.keywords} ${e.code ?? ''}`).includes(q),
       )
       .slice(0, 18)
   }, [allEntries, query])
@@ -253,12 +269,6 @@ export function CommandPalette({
   if (!open) return null
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      setQuery('')
-      onClose()
-      return
-    }
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActiveIndex((prev) =>
@@ -287,13 +297,11 @@ export function CommandPalette({
     <div
       className="no-print fixed inset-0 z-50 flex items-start justify-center bg-[#111827]/40 px-4 pt-[11vh]"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
-          setQuery('')
-          onClose()
-        }
+        if (e.target === e.currentTarget) close()
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Sök i ByggKMA"
@@ -305,6 +313,8 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
+            aria-label="Sök"
+            data-autofocus
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -315,11 +325,9 @@ export function CommandPalette({
           />
           <button
             type="button"
-            onClick={() => {
-              setQuery('')
-              onClose()
-            }}
-            className="text-xs text-[#6B7280] hover:text-[#111827]"
+            onClick={close}
+            data-dialog-close
+            className="h-8 shrink-0 rounded-[4px] px-2 text-xs text-[#4B5563] hover:bg-[#F3F4F2] hover:text-[#111827]"
           >
             Stäng
           </button>

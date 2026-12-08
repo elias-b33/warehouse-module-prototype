@@ -91,6 +91,7 @@ public class ProjectService : IProjectService
             .Include(p => p.KmaChecks)
             .Include(p => p.Picklists)
                 .ThenInclude(pl => pl.Items)
+                    .ThenInclude(i => i.Article)
             .Include(p => p.Picklists)
                 .ThenInclude(pl => pl.Findings)
             .Include(p => p.TransportOrders)
@@ -132,7 +133,39 @@ public class ProjectService : IProjectService
             econ.RemainingBudgetSek,
             project.KmaChecks.OrderBy(c => c.Category).ThenBy(c => c.Id).Select(c => c.ToDto()).ToList(),
             project.Picklists.OrderByDescending(pl => pl.CreatedAt).Select(pl => pl.ToSummaryDto()).ToList(),
-            project.TransportOrders.OrderByDescending(t => t.PlannedDate).Select(t => t.ToDto()).ToList());
+            project.TransportOrders.OrderByDescending(t => t.PlannedDate).Select(t => t.ToDto()).ToList(),
+            BuildSafetyArticles(project));
+    }
+
+    /// <summary>
+    /// Collects the SDB/PPE-requiring articles that are actually on this project's picklists
+    /// (net of returns), so the project page never shows unrelated catalogue items.
+    /// </summary>
+    private static IReadOnlyList<ProjectSafetyArticleDto> BuildSafetyArticles(Project project)
+    {
+        return project.Picklists
+            .SelectMany(pl => pl.Items.Select(item => (Picklist: pl, Item: item)))
+            .Where(x => x.Item.Article is not null &&
+                        (x.Item.Article.RequiresSafetyDataSheet || x.Item.Article.RequiresPpe) &&
+                        x.Item.RequestedQuantity - x.Item.ReturnedQuantity > 0)
+            .GroupBy(x => x.Item.ArticleId)
+            .Select(g =>
+            {
+                var article = g.First().Item.Article!;
+                return new ProjectSafetyArticleDto(
+                    article.Id,
+                    article.Sku,
+                    article.Name,
+                    article.RequiresSafetyDataSheet,
+                    article.SafetyDataSheetCode,
+                    article.RequiresPpe,
+                    article.RecommendedPpeSku,
+                    g.Sum(x => x.Item.RequestedQuantity - x.Item.ReturnedQuantity),
+                    article.Unit,
+                    g.Select(x => x.Picklist.PicklistNumber).Distinct().OrderBy(n => n).ToList());
+            })
+            .OrderBy(a => a.Sku, StringComparer.Ordinal)
+            .ToList();
     }
 
     public async Task<KmaCheckMutationResponseDto> UpsertKmaCheckAsync(

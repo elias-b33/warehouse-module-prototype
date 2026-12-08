@@ -228,6 +228,21 @@ export interface ProjectDetailDto extends ProjectListItemDto {
   kmaChecks: KmaCheckItemDto[]
   picklists: PicklistSummaryDto[]
   transports: TransportOrderDto[]
+  /** SDB/PPE-requiring articles that are on this project's own picklists. */
+  safetyArticles: ProjectSafetyArticleDto[]
+}
+
+export interface ProjectSafetyArticleDto {
+  articleId: number
+  sku: string
+  name: string
+  requiresSafetyDataSheet: boolean
+  safetyDataSheetCode: string | null
+  requiresPpe: boolean
+  recommendedPpeSku: string | null
+  totalQuantity: number
+  unit: string
+  picklistNumbers: string[]
 }
 
 export interface UpsertKmaCheckRequest {

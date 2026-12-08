@@ -16,11 +16,18 @@ import {
 
 export type ToastVariant = 'success' | 'warning' | 'error' | 'info'
 
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
 export interface ToastInput {
   title: string
   description?: string
   variant?: ToastVariant
   durationMs?: number
+  /** Optional follow-up such as "Ångra" or "Visa". */
+  action?: ToastAction
 }
 
 interface ToastItem extends ToastInput {
@@ -46,12 +53,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const notify = useCallback(
-    ({ title, description, variant = 'info', durationMs = 4500 }: ToastInput) => {
+    ({
+      title,
+      description,
+      variant = 'info',
+      durationMs = 5000,
+      action,
+    }: ToastInput) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }])
+      // Give people time to read and act: longer for toasts with an action.
+      const effectiveDuration = action ? Math.max(durationMs, 8000) : durationMs
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, title, description, variant, action },
+      ])
       window.setTimeout(() => {
         dismiss(id)
-      }, durationMs)
+      }, effectiveDuration)
     },
     [dismiss],
   )
@@ -76,7 +94,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="no-print pointer-events-none fixed bottom-5 left-4 z-50 flex w-full max-w-sm flex-col gap-2 lg:left-[244px]"
+        className="no-print pointer-events-none fixed right-4 bottom-4 left-4 z-50 flex flex-col gap-2 sm:right-auto sm:w-full sm:max-w-sm lg:left-[244px]"
       >
         {toasts.map((toast) => {
           const config =
@@ -103,7 +121,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              role="status"
+              role={toast.variant === 'error' ? 'alert' : 'status'}
               className="pointer-events-auto relative overflow-hidden rounded-[6px] border border-[#CFD5D2] bg-white px-3.5 py-3 pl-4 shadow-md"
             >
               <div className={`absolute inset-y-0 left-0 w-[3px] ${config.bar}`} />
@@ -114,16 +132,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {toast.title}
                   </p>
                   {toast.description && (
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#4B5563]">
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#4B5563]">
                       {toast.description}
                     </p>
+                  )}
+                  {toast.action && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toast.action?.onClick()
+                        dismiss(toast.id)
+                      }}
+                      className="mt-2 inline-flex h-7 items-center rounded-[4px] border border-[#CFD5D2] bg-white px-2.5 text-xs font-semibold text-[#134E4A] hover:bg-[#F3F4F2]"
+                    >
+                      {toast.action.label}
+                    </button>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => dismiss(toast.id)}
                   aria-label="Stäng notis"
-                  className="rounded p-0.5 text-[#9CA3AF] transition-colors hover:bg-[#F3F4F2] hover:text-[#374151]"
+                  className="-m-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#6B7280] transition-colors hover:bg-[#F3F4F2] hover:text-[#374151]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

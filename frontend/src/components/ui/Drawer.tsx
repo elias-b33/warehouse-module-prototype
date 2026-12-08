@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
+import { useDialogBehavior } from './useDialogBehavior'
 
 interface DrawerProps {
   open: boolean
@@ -26,14 +27,9 @@ export function Drawer({
   children,
   footer,
 }: DrawerProps) {
-  useEffect(() => {
-    if (!open) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const titleId = useId()
+  useDialogBehavior(open, onClose, panelRef)
 
   if (!open) return null
 
@@ -45,22 +41,29 @@ export function Drawer({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        className={`flex h-full w-full ${widthClasses[size]} flex-col border-l border-[#CFD5D2] bg-white shadow-xl`}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`flex h-full w-full ${widthClasses[size]} flex-col border-l border-[#CFD5D2] bg-white shadow-xl outline-none`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[#D9DDD9] bg-[#F7F8F7] px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-[#111827]">{title}</h2>
+            <h2 id={titleId} className="text-[15px] font-semibold text-[#111827]">
+              {title}
+            </h2>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-[#6B7280]">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-[#4B5563]">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Stäng sidopanel"
-            className="rounded-[4px] p-1 text-[#6B7280] transition-colors hover:bg-[#E5E8E5] hover:text-[#111827]"
+            aria-label="Stäng"
+            title="Stäng (Esc)"
+            data-dialog-close
+            className="-m-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] text-[#6B7280] transition-colors hover:bg-[#E5E8E5] hover:text-[#111827]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -69,7 +72,7 @@ export function Drawer({
         <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-[#D9DDD9] bg-[#F7F8F7] px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#D9DDD9] bg-[#F7F8F7] px-5 py-3">
             {footer}
           </div>
         )}

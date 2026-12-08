@@ -244,7 +244,7 @@ export function getErrorMessage(err: unknown): string {
     return err.message
   }
   if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
-    return 'Kunde inte nå ByggKMA-servern. Kontrollera att backend-API:et körs på port 5055.'
+    return 'Ingen kontakt med servern just nu. Kontrollera anslutningen och försök igen.'
   }
   if (err instanceof Error) {
     return err.message

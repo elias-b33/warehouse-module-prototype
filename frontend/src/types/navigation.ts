@@ -12,6 +12,8 @@ export interface NavigationIntent {
   picklistId?: number
   projectId?: number
   openCreatePicklist?: boolean
+  /** With openCreatePicklist: preselect this project in the create form. */
+  createForProjectId?: number
   lowStockOnly?: boolean
   bookTransportPicklistId?: number
 }
