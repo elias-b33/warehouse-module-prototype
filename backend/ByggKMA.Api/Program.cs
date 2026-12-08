@@ -8,6 +8,7 @@ using ByggKMA.Application.Interfaces;
 using ByggKMA.Infrastructure;
 using ByggKMA.Infrastructure.Ai;
 using ByggKMA.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +32,26 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.Services.AddProblemDetails();
+
+// Requests that can't even be parsed (wrong number format, unknown enum value, missing body)
+// get a Swedish, human-readable answer instead of the framework's English default.
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var problem = new ValidationProblemDetails(context.ModelState)
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Uppgifterna kunde inte tolkas",
+            Detail = "Kontrollera att alla fält är ifyllda med giltiga värden och försök igen.",
+            Instance = context.HttpContext.Request.Path
+        };
+        return new BadRequestObjectResult(problem)
+        {
+            ContentTypes = { "application/problem+json" }
+        };
+    };
+});
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 

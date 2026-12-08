@@ -236,9 +236,13 @@ export function formatJsonPretty(raw: string): string {
 export function getErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.problem?.errors) {
-      const firstErrors = Object.values(err.problem.errors).flat()
-      if (firstErrors.length > 0) {
-        return `${err.message}: ${firstErrors.join(' ')}`
+      // Field messages from our own business rules are written for people;
+      // framework parser messages ("$.qty: The JSON value could not…") are not.
+      const readable = Object.values(err.problem.errors)
+        .flat()
+        .filter((m) => !/\$\.|JSON value|could not be converted|is required\.$/i.test(m))
+      if (readable.length > 0) {
+        return `${err.message}: ${readable.join(' ')}`
       }
     }
     return err.message

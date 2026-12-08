@@ -105,6 +105,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Fall back to HTTP status message
     }
+    if (!problem && response.status >= 500) {
+      // No structured answer: the server (or the proxy in front of it) is down or overloaded.
+      message = 'Servern svarar inte just nu. Försök igen om en liten stund.'
+    }
     throw new ApiError(message, response.status, problem)
   }
 
